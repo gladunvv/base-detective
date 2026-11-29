@@ -60,7 +60,7 @@ async function runBoth(
   stepErrors: ErrorRule[],
   run: FreshExecutor,
 ): Promise<CheckVerdict> {
-  const policy = check.mode === 'rowcount' ? 'write' : 'read'
+  const policy = check.mode === 'rowcount' ? 'verify-write' : 'read'
   const player = await run(playerSql, policy)
   // Ошибка игрока — единственная, которую переводим: она дойдёт до экрана.
   // Ошибка эталона ниже — сигнал о поломке самого дела, её нарочно не переводим.
@@ -84,7 +84,7 @@ function compareByMode(check: Check, expected: SqlResult, actual: SqlResult): Co
         ? { ok: true }
         : { ok: false, reason: 'результат запроса не совпадает с эталоном' }
     case 'rowcount':
-      return compareRowCounts(expected, actual)
+      return compareTableStates(expected, actual)
   }
 }
 
@@ -155,15 +155,21 @@ function multisetEquals(expected: SqlValue[][], actual: SqlValue[][]): boolean {
 
 // --- rowcount ---------------------------------------------------------------
 
-function compareRowCounts(expected: SqlResult, actual: SqlResult): Comparison {
-  if (expected.effect?.kind !== 'changed' || actual.effect?.kind !== 'changed') {
+function compareTableStates(expected: SqlResult, actual: SqlResult): Comparison {
+  const expectedTables = expected.snapshot
+  const actualTables = actual.snapshot
+  if (!expectedTables || !actualTables) {
     return { ok: false, reason: 'Для проверки отправьте одну команду INSERT, UPDATE или DELETE.' }
   }
-  const expectedN = expected.effect.rows
-  const actualN = actual.effect.rows
-  return expectedN === actualN
+  const sameState = expectedTables.length === actualTables.length &&
+    expectedTables.every(({ table, rows }, i) => {
+      const other = actualTables[i]
+      return table === other.table && rows.length === other.rows.length &&
+        rows.every((row, j) => row === other.rows[j])
+    })
+  return sameState
     ? { ok: true }
-    : { ok: false, reason: `затронуто строк: ожидалось ${expectedN}, получено ${actualN}` }
+    : { ok: false, reason: 'Данные после запроса не совпадают с эталоном. Проверьте строки и значения.' }
 }
 
 // --- require / forbid -------------------------------------------------------

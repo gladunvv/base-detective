@@ -348,7 +348,7 @@ describe('require / forbid', () => {
   })
 })
 
-describe('rowcount', () => {
+describe('проверка состояния после изменения данных', () => {
   it('требует эффект изменения даже при нулевом числе затронутых строк', async () => {
     const step = makeStep({
       solution: 'DELETE FROM suspects WHERE id = 99',
@@ -364,8 +364,10 @@ describe('rowcount', () => {
 
   it.each([
     ['правильное изменение', "UPDATE suspects SET job = 'уволен' WHERE id = 2", 'accepted'],
-    // Текущая проверка сравнивает только число строк. Проверка состояния запланирована в BD-14.
-    ['неверное значение при том же числе строк', "UPDATE suspects SET job = 'бывший повар' WHERE id = 2", 'accepted'],
+    ['неверное значение при том же числе строк', "UPDATE suspects SET job = 'бывший повар' WHERE id = 2", 'rejected'],
+    ['неверная строка при том же числе строк', "UPDATE suspects SET job = 'уволен' WHERE id = 1", 'rejected'],
+    ['тот же итог при другом числе затронутых строк',
+      "UPDATE suspects SET job = CASE WHEN id = 2 THEN 'уволен' ELSE job END", 'accepted'],
     ['ни одна строка не изменена', "UPDATE suspects SET job = 'уволен' WHERE id = 99", 'rejected'],
     ['изменены обе строки', "UPDATE suspects SET job = 'уволен'", 'rejected'],
   ] as const)('%s', async (_name, playerSql, expected) => {
@@ -379,6 +381,48 @@ describe('rowcount', () => {
       runOnMain: executorFor(suspectsSchema, suspectsSeed),
     })
     expect(verdict.verdict).toBe(expected)
+  })
+
+  it.each([
+    ['вставка в другую таблицу', 'INSERT INTO backup VALUES (1)', 'INSERT INTO items VALUES (1)'],
+    ['удаление другой строки', 'DELETE FROM items WHERE value = 2', 'DELETE FROM items WHERE value = 1'],
+    ['потерянный дубликат', 'INSERT INTO items VALUES (1)', 'INSERT INTO items SELECT DISTINCT value FROM items'],
+    ['соседние 64-битные числа', 'INSERT INTO items VALUES (9007199254740993)',
+      'INSERT INTO items VALUES (9007199254740992)'],
+    ['текст после NUL', "INSERT INTO items VALUES ('a' || char(0) || 'b')",
+      "INSERT INTO items VALUES ('a' || char(0) || 'c')"],
+  ] as const)('отклоняет неверный итог: %s', async (_name, solution, playerSql) => {
+    const step = makeStep({ solution, check: { mode: 'rowcount' } })
+    const verdict = await checkAnswer({
+      step,
+      playerSql,
+      runOnMain: executorFor('CREATE TABLE items (value); CREATE TABLE backup (value);',
+        'INSERT INTO items VALUES (1), (2), (1)'),
+    })
+    expect(verdict.verdict).toBe('rejected')
+  })
+
+  it('сравнивает строки независимо от порядка вставки', async () => {
+    const step = makeStep({ solution: 'INSERT INTO "журнал заявок" VALUES (1), (2), (1)', check: { mode: 'rowcount' } })
+    const verdict = await checkAnswer({
+      step,
+      playerSql: 'INSERT INTO "журнал заявок" VALUES (2), (1), (1)',
+      runOnMain: executorFor('CREATE TABLE "журнал заявок" ("номер заявки");', ''),
+    })
+    expect(verdict).toEqual({ verdict: 'accepted' })
+  })
+
+  it('применяет внешние ключи к изменениям', async () => {
+    const step = makeStep({ solution: 'INSERT INTO entries VALUES (1)', check: { mode: 'rowcount' } })
+    const verdict = await checkAnswer({
+      step,
+      playerSql: 'INSERT INTO entries VALUES (2)',
+      runOnMain: executorFor(
+        'CREATE TABLE items (id INTEGER PRIMARY KEY); CREATE TABLE entries (item_id INTEGER REFERENCES items(id));',
+        'INSERT INTO items VALUES (1)',
+      ),
+    })
+    expect(verdict.verdict).toBe('error')
   })
 })
 

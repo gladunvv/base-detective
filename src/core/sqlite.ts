@@ -9,15 +9,18 @@ export type SqlValue = number | string | Uint8Array | null
 
 export type SqlEffect = { kind: 'changed'; rows: number } | { kind: 'begin' | 'commit' | 'rollback' }
 
+export type TableSnapshot = { table: string; rows: string[] }
+
 export type SqlResult = {
   columns: string[]
   rows: SqlValue[][]
   effect?: SqlEffect
+  snapshot?: TableSnapshot[]
 }
 
 export type RunOutcome = { ok: true; result: SqlResult } | { ok: false; error: string }
 
-export type SqlPolicy = 'read' | 'write'
+export type SqlPolicy = 'read' | 'write' | 'verify-write'
 
 export const READ_ONLY_QUERY_ERROR = 'В этом шаге можно выполнить один запрос SELECT, в том числе с WITH.'
 export const WRITE_QUERY_ERROR = 'Выполните одну команду: SELECT, INSERT, UPDATE, DELETE, BEGIN, COMMIT или ROLLBACK.'
@@ -50,7 +53,10 @@ export function execSql(db: Database, sql: string, policy: SqlPolicy): SqlResult
     case 'update':
     case 'delete': {
       const result = execSingle(db, query, WRITE_QUERY_ERROR)
-      return { ...result, effect: { kind: 'changed', rows: db.getRowsModified() } }
+      const effect = { kind: 'changed' as const, rows: db.getRowsModified() }
+      return policy === 'verify-write'
+        ? { ...result, effect, snapshot: snapshotTables(db) }
+        : { ...result, effect }
     }
     case 'begin':
     case 'commit':
@@ -59,6 +65,40 @@ export function execSql(db: Database, sql: string, policy: SqlPolicy): SqlResult
     default:
       throw new Error(WRITE_QUERY_ERROR)
   }
+}
+
+function quoteIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`
+}
+
+function snapshotTables(db: Database): TableSnapshot[] {
+  const tables = db.exec(
+    "SELECT name FROM main.sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name",
+  )[0]?.values ?? []
+
+  return tables.map(([name]) => {
+    const table = String(name)
+    const columns = db.exec(
+      "SELECT name FROM pragma_table_xinfo(?, 'main') WHERE hidden <> 1 ORDER BY cid", [table],
+    )[0].values
+    const expressions = columns.map(([name]) => {
+      const column = quoteIdentifier(String(name))
+      // Сохраняем точность 64-битных INTEGER и все байты TEXT, включая NUL.
+      return `CASE typeof(${column})
+        WHEN 'integer' THEN 'i:' || ${column}
+        WHEN 'text' THEN 't:' || hex(${column})
+        WHEN 'blob' THEN 'b:' || hex(${column})
+        ELSE ${column}
+      END`
+    })
+    const values = db.exec(`SELECT ${expressions.join(', ')} FROM main.${quoteIdentifier(table)}`)[0]?.values ?? []
+    // Действительные числа остаются числами SQLite до этого преобразования.
+    // Метки i:/t:/b: уже отделяют остальные непустые типы от чисел.
+    const rows = values.map((row) => JSON.stringify(row.map((value) =>
+      typeof value === 'number' ? String(value) : value,
+    ))).sort()
+    return { table, rows }
+  })
 }
 
 function execSingle(db: Database, query: string, multipleStatementsError: string): SqlResult {
@@ -79,6 +119,7 @@ function execSingle(db: Database, query: string, multipleStatementsError: string
 export function openDb(SQL: SqlJsStatic, schema: string, seed: string): Database {
   const db = new SQL.Database()
   try {
+    db.run('PRAGMA foreign_keys = ON')
     db.run(schema)
     if (seed.trim() !== '') db.run(seed)
     return db

@@ -67,7 +67,7 @@ function checkSolutions(db: Database, kase: Case, label: 'seed' | 'shadow_seed')
   for (const step of kase.steps) {
     try {
       if (step.check.mode === 'rowcount') {
-        if (execSql(db, step.solution, 'write').effect?.kind !== 'changed') {
+        if (!execSql(db, step.solution, 'verify-write').snapshot) {
           problems.push(`шаг ${step.id}: эталон для rowcount должен быть командой INSERT, UPDATE или DELETE`)
         }
         continue

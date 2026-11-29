@@ -41,6 +41,10 @@ const DICTIONARY: DictRule[] = [
     say: (m) => `Такое значение для «${m[1]}» уже есть — должно быть уникальным.`,
   },
   {
+    match: /FOREIGN KEY constraint failed/i,
+    say: () => 'Изменение нарушает связь между таблицами. Проверьте связанные записи.',
+  },
+  {
     match: /cannot start a transaction within a transaction/i,
     say: () => 'Транзакция уже открыта. Завершите её командой COMMIT или ROLLBACK.',
   },
