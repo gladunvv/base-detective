@@ -41,9 +41,16 @@ export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCase
           disabled={busy}
           className="self-start rounded border border-folder/60 px-2 py-1 font-sans text-sm text-folder disabled:opacity-50"
         >
-          Вернуть данные как были
+          {engine.persistsChanges ? 'Вернуть данные к началу шага' : 'Вернуть данные как были'}
         </button>
       </div>
+
+      {engine.persistsChanges && step?.check.mode === 'rowcount' && (
+        <p className="font-sans text-sm text-paper">
+          Пробные изменения видны в терминале. При отправке ответа база вернётся к началу шага.
+          Подтверждённое изменение сохранится при переходе дальше.
+        </p>
+      )}
 
       {outcome?.kind === 'error' && (
         <p className="rounded border border-glow/30 bg-screen p-3 font-mono text-sm text-glow">{outcome.message}</p>

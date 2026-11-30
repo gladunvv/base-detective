@@ -6,7 +6,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js'
+import initSqlJs, { type SqlJsStatic } from 'sql.js'
+import { caseHistory } from '../src/core/caseHistory.ts'
 import { parseCase } from '../src/core/caseLoader.ts'
 import { execSql, openDb } from '../src/core/sqlite.ts'
 import type { Case } from '../src/core/types.ts'
@@ -62,9 +63,17 @@ function checkTeaches(kase: Case, known: Map<string, string>): string[] {
 const cheatsheet = readCheatsheet()
 
 /** Возвращает список проблем; пустой список — дело в порядке. */
-function checkSolutions(db: Database, kase: Case, label: 'seed' | 'shadow_seed'): string[] {
+function checkSolutions(SQL: SqlJsStatic, kase: Case, label: 'seed' | 'shadow_seed'): string[] {
   const problems: string[] = []
-  for (const step of kase.steps) {
+  const seed = kase.db[label] ?? ''
+  for (const [index, step] of kase.steps.entries()) {
+    let db
+    try {
+      db = openDb(SQL, kase.db.schema, seed, caseHistory(kase, index))
+    } catch (error) {
+      problems.push(`шаг ${step.id}: не удалось подготовить базу на ${label} — ${(error as Error).message}`)
+      break
+    }
     try {
       if (step.check.mode === 'rowcount') {
         if (!execSql(db, step.solution, 'verify-write').snapshot) {
@@ -82,6 +91,8 @@ function checkSolutions(db: Database, kase: Case, label: 'seed' | 'shadow_seed')
       }
     } catch (error) {
       problems.push(`шаг ${step.id}: эталон на ${label} упал — ${(error as Error).message}`)
+    } finally {
+      db.close()
     }
   }
   return problems
@@ -104,28 +115,12 @@ function validate(SQL: SqlJsStatic, file: string): string[] {
     return [(error as Error).message]
   }
 
-  let db: Database
-  try {
-    db = openDb(SQL, kase.db.schema, kase.db.seed)
-  } catch (error) {
-    return [`schema или seed не выполняются — ${(error as Error).message}`]
-  }
-
-  const problems = checkSolutions(db, kase, 'seed')
+  const problems = checkSolutions(SQL, kase, 'seed')
   problems.push(...checkImages(kase))
   problems.push(...checkTeaches(kase, cheatsheet))
-  db.close()
 
   if (kase.db.shadow_seed !== undefined) {
-    let shadowDb: Database
-    try {
-      shadowDb = openDb(SQL, kase.db.schema, kase.db.shadow_seed)
-    } catch (error) {
-      problems.push(`shadow_seed не выполняется — ${(error as Error).message}`)
-      return problems
-    }
-    problems.push(...checkSolutions(shadowDb, kase, 'shadow_seed'))
-    shadowDb.close()
+    problems.push(...checkSolutions(SQL, kase, 'shadow_seed'))
   }
 
   return problems

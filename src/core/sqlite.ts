@@ -115,13 +115,18 @@ function execSingle(db: Database, query: string, multipleStatementsError: string
   }
 }
 
-/** Собирает базу из `schema` + `seed`. */
-export function openDb(SQL: SqlJsStatic, schema: string, seed: string): Database {
+/** Собирает базу из `schema` + `seed` и восстанавливает подтверждённые изменения. */
+export function openDb(SQL: SqlJsStatic, schema: string, seed: string, history: readonly string[] = []): Database {
   const db = new SQL.Database()
   try {
     db.run('PRAGMA foreign_keys = ON')
     db.run(schema)
     if (seed.trim() !== '') db.run(seed)
+    for (const sql of history) {
+      if (execSql(db, sql, 'write').effect?.kind !== 'changed') {
+        throw new Error('Эталон предыдущего шага должен изменять данные одной командой.')
+      }
+    }
     return db
   } catch (error) {
     db.close()

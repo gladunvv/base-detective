@@ -8,7 +8,7 @@ import type { RunOutcome, SqlPolicy, SqlResult } from './sqlite.ts'
 export type { SqlValue, SqlResult, RunOutcome } from './sqlite.ts'
 
 export type WorkerRequest =
-  | { id: number; type: 'init'; schema: string; seed: string }
+  | { id: number; type: 'init'; schema: string; seed: string; history?: readonly string[] }
   | { id: number; type: 'exec'; sql: string; policy: SqlPolicy }
 
 export type WorkerResponse =
@@ -18,6 +18,7 @@ export type WorkerResponse =
 type RunnerDb = {
   schema: string
   seed: string
+  history?: readonly string[]
 }
 
 const TIMEOUT_MESSAGE =
@@ -57,8 +58,9 @@ export class SqlRunner {
     })
   }
 
-  /** Пересоздаёт базу из `schema` и `seed`, теряя всё, что игрок успел в неё записать. */
-  reset(): Promise<RunOutcome> {
+  /** Пересоздаёт контрольную точку, отбрасывая эксперименты текущего шага. */
+  reset(history = this.#db.history): Promise<RunOutcome> {
+    this.#db = { ...this.#db, history }
     this.#generation++
     this.#kill({ ok: false, error: RESET_MESSAGE })
     return this.#enqueue(async () => (await this.#initIfNeeded()) ?? { ok: true, result: EMPTY_RESULT })
@@ -97,6 +99,7 @@ export class SqlRunner {
       type: 'init',
       schema: this.#db.schema,
       seed: this.#db.seed,
+      history: this.#db.history,
     }).then((outcome) => {
       if (!outcome.ok && this.#worker === worker) this.#kill(outcome)
       return outcome

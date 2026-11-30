@@ -2,8 +2,11 @@
 
 import initSqlJs, { type Database } from 'sql.js'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { caseHistory } from './caseHistory.ts'
+import { checkAnswer, type FreshExecutor } from './checker.ts'
 import { SqlRunner, type WorkerRequest, type WorkerResponse } from './sqlRunner.ts'
 import { execSql, openDb, WRITE_QUERY_ERROR } from './sqlite.ts'
+import { caseSchema } from './types.ts'
 
 const schema = 'CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT NOT NULL)'
 const seed = "INSERT INTO items VALUES (1, 'карта'), (2, 'шкатулка')"
@@ -27,7 +30,7 @@ class LocalWorker {
     queueMicrotask(() => {
       if (this.terminated) return
       try {
-        if (request.type === 'init') this.db = openDb(SQL, request.schema, request.seed)
+        if (request.type === 'init') this.db = openDb(SQL, request.schema, request.seed, request.history)
         const result = request.type === 'init'
           ? { columns: [], rows: [] }
           : execSql(this.db!, request.sql, request.policy)
@@ -116,5 +119,58 @@ describe('жизненный цикл SqlRunner с SQLite', () => {
     expect(await queued).toMatchObject({ ok: false })
     expect(await reset).toMatchObject({ ok: true })
     expect(await runner.exec(readItems)).toEqual(originalRows)
+  })
+
+  it('восстанавливает одну контрольную точку для терминала, проверки и перезагрузки', async () => {
+    const kase = caseSchema.parse({
+      format_version: 1, id: '00', title: 'Реестр', topic: 'INSERT и UPDATE',
+      db: {
+        schema, seed, shadow_seed: "INSERT INTO items VALUES (1, 'альбом')",
+        persist_between_steps: true,
+      },
+      steps: [
+        { id: 's1', brief: 'Добавьте часы.', solution: "INSERT INTO items VALUES (3, 'часы')", check: { mode: 'rowcount' } },
+        { id: 's2', brief: 'Проверьте реестр.', solution: readItems, check: { mode: 'resultset' } },
+        {
+          id: 's3', brief: 'Уточните запись.',
+          solution: "UPDATE items SET label = 'карманные часы' WHERE label = 'часы'",
+          check: { mode: 'rowcount', shadow: true },
+        },
+      ],
+    })
+    const stepIndex = 2
+    const history = caseHistory(kase, stepIndex)
+    expect(history).toEqual([kase.steps[0].solution])
+    expect(caseHistory({ ...kase, db: { ...kase.db, persist_between_steps: false } }, stepIndex)).toEqual([])
+
+    await runner.reset(history)
+    const checkpoint = await runner.exec(readItems)
+    expect(checkpoint).toMatchObject({ ok: true, result: { rows: [[1, 'карта'], [2, 'шкатулка'], [3, 'часы']] } })
+    await runner.exec('DELETE FROM items WHERE id = 3', 'write')
+    expect(await runner.exec(readItems)).toEqual(originalRows)
+    await runner.reset()
+    expect(await runner.exec(readItems)).toEqual(checkpoint)
+
+    runner.dispose()
+    runner = new SqlRunner({ schema, seed, history: caseHistory(kase, stepIndex) })
+    expect(await runner.exec(readItems)).toEqual(checkpoint)
+
+    const executor = (dataset: string): FreshExecutor => async (sql, policy) => {
+      const copy = new SqlRunner({ schema, seed: dataset, history })
+      try {
+        return await copy.exec(sql, policy)
+      } finally {
+        copy.dispose()
+      }
+    }
+    const runOnMain = executor(seed)
+    const runOnShadow = executor(kase.db.shadow_seed!)
+    const step = kase.steps[stepIndex]
+    const alternative = "UPDATE items SET label = 'карманные часы' WHERE id = 3"
+    expect(await checkAnswer({ step, playerSql: alternative, runOnMain, runOnShadow })).toEqual({ verdict: 'accepted' })
+    expect(await checkAnswer({
+      step, playerSql: "DELETE FROM items WHERE id = 99", runOnMain, runOnShadow,
+    })).toMatchObject({ verdict: 'rejected' })
+    expect(await runner.exec(readItems)).toEqual(checkpoint)
   })
 })

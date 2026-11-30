@@ -11,7 +11,7 @@ async function handle(request: WorkerRequest): Promise<SqlResult> {
   const SQL = await sqlJs
 
   if (request.type === 'init') {
-    const next = openDb(SQL, request.schema, request.seed)
+    const next = openDb(SQL, request.schema, request.seed, request.history)
     db?.close()
     db = next
     return { columns: [], rows: [] }

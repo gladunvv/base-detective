@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { checkAnswer, type CheckVerdict } from '../core/checker.ts'
+import { caseHistory } from '../core/caseHistory.ts'
 import { checkResolution } from '../core/resolution.ts'
 import { translateError } from '../core/errorDict.ts'
 import { SqlRunner } from '../core/sqlRunner.ts'
@@ -34,9 +35,9 @@ function saveHints(key: string, state: HintsState): void {
 }
 
 /** Разовый исполнитель для проверки: своя свежая база на каждый вызов, воркер закрывается сразу после. */
-function makeFreshExecutor(schema: string, seed: string) {
+function makeFreshExecutor(schema: string, seed: string, history: readonly string[]) {
   return async (sql: string, policy: SqlPolicy): Promise<RunOutcome> => {
-    const runner = new SqlRunner({ schema, seed })
+    const runner = new SqlRunner({ schema, seed, history })
     try {
       return await runner.exec(sql, policy)
     } finally {
@@ -57,7 +58,11 @@ type EngineOptions = {
 export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
   // Инициализатор useState вызывается один раз — раннер создаётся ровно
   // один раз на дело, без чтения/записи ref во время рендера.
-  const [runner] = useState(() => new SqlRunner({ schema: kase.db.schema, seed: kase.db.seed }))
+  const [runner] = useState(() => new SqlRunner({
+    schema: kase.db.schema,
+    seed: kase.db.seed,
+    history: caseHistory(kase, options.initialStep ?? 0),
+  }))
 
   const [schema, setSchema] = useState<SchemaInfo>({})
   // Хранилище движку не передаётся: он знает только число и колбэк, как и с onFinished.
@@ -113,10 +118,20 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     if (!step || busy || verdict || sql.trim() === '') return
 
     setBusy(true)
-    const runOnMain = makeFreshExecutor(kase.db.schema, kase.db.seed)
+    if (kase.db.persist_between_steps) {
+      const reset = await runner.reset()
+      if (!reset.ok) {
+        setOutcome({ kind: 'error', message: translateError(reset.error, step.errors) })
+        setBusy(false)
+        return
+      }
+      setOutcome(null)
+    }
+    const history = caseHistory(kase, stepIndex)
+    const runOnMain = makeFreshExecutor(kase.db.schema, kase.db.seed, history)
     const runOnShadow =
       step.check.shadow && kase.db.shadow_seed !== undefined
-        ? makeFreshExecutor(kase.db.schema, kase.db.shadow_seed)
+        ? makeFreshExecutor(kase.db.schema, kase.db.shadow_seed, history)
         : undefined
     const result = await checkAnswer({ step, playerSql: sql, runOnMain, runOnShadow })
 
@@ -174,10 +189,8 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     }
     setStepIndex(next)
     options.onStepChange?.(next)
-    // При persist_between_steps: false каждый шаг начинается с чистой базы —
-    // иначе игрок унёс бы в новый шаг мутации, сделанные при исследовании прошлого.
-    if (next < kase.steps.length && !kase.db.persist_between_steps) {
-      void runner.reset()
+    if (next < kase.steps.length) {
+      void runner.reset(caseHistory(kase, next))
     }
   }
 
@@ -203,6 +216,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     stepTeaches: step?.teaches ?? [],
     finished,
     resolving,
+    persistsChanges: kase.db.persist_between_steps,
     resolutionFeedback,
     submitResolution,
     schema,
