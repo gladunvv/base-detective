@@ -91,9 +91,15 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
   }, [reach, teaches])
 
   useEffect(() => {
+    let active = true
     runner.reopen()
-    void fetchSchemaInfo((s) => runner.exec(s)).then(setSchema)
-    return () => runner.dispose()
+    void fetchSchemaInfo((s) => runner.exec(s)).then((result) => {
+      if (active) setSchema(result)
+    })
+    return () => {
+      active = false
+      runner.dispose()
+    }
   }, [runner])
 
   /** Просто выполняет запрос — поиграть с данными. Ничего не проверяет. */

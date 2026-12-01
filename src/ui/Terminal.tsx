@@ -1,5 +1,5 @@
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { sql, SQLite } from '@codemirror/lang-sql'
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { schemaCompletionSource, sql, SQLite } from '@codemirror/lang-sql'
 import { Compartment, Prec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
@@ -23,6 +23,7 @@ const sqlHighlight = HighlightStyle.define([
   { tag: [tags.string, tags.number], color: 'var(--color-folder)' },
   { tag: tags.comment, color: 'var(--color-folder)', opacity: '0.85', fontStyle: 'italic' },
 ])
+const sqlLanguage = sql({ dialect: SQLite, upperCaseKeywords: true })
 
 type TerminalProps = {
   value: string
@@ -45,6 +46,7 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
   // колбэки в ref (обновляется эффектом после каждого рендера, не во время него),
   // чтобы не пересоздавать редактор из-за смены пропсов.
   const [editable] = useState(() => new Compartment())
+  const [completions] = useState(() => new Compartment())
   const onChangeRef = useRef(onChange)
   const onRunRef = useRef(onRun)
   useEffect(() => {
@@ -56,13 +58,12 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
     if (!hostRef.current) return
 
     const view = new EditorView({
-      doc: value,
       parent: hostRef.current,
       extensions: [
         basicSetup,
         EditorView.lineWrapping,
         syntaxHighlighting(sqlHighlight),
-        editable.of(EditorView.editable.of(!disabled)),
+        editable.of(EditorView.editable.of(false)),
         // Prec.highest обязателен: defaultKeymap внутри basicSetup сам держит
         // Mod-Enter (вставка пустой строки) и без повышения приоритета
         // перехватывает выполнение запроса.
@@ -79,7 +80,8 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
             })),
           ),
         ),
-        sql({ dialect: SQLite, schema, upperCaseKeywords: true }),
+        sqlLanguage,
+        completions.of([]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onChangeRef.current(update.state.doc.toString())
         }),
@@ -94,10 +96,40 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
       ],
     })
     viewRef.current = view
-    return () => view.destroy()
-    // Схема меняется только при смене дела — целого компонента, так что
-    // пересоздавать редактор из-за неё не нужно.
-  }, [])
+    return () => {
+      viewRef.current = null
+      view.destroy()
+    }
+  }, [editable, completions])
+
+  // Меняем источник подсказок отдельно от парсера и состояния редактора.
+  useEffect(() => {
+    const source = schemaCompletionSource({ dialect: SQLite, schema })
+    const autocomplete: typeof source = (context) => {
+      const result = source(context)
+      if (result && (!('from' in result) || result.from < context.pos)) return result
+
+      // Если дерево ещё не дошло до курсора, известная таблица всё равно
+      // однозначно задаёт список столбцов после точки.
+      const token = syntaxTree(context.state).resolveInner(context.pos, -1)
+      if (/String|Comment|QuotedIdentifier/.test(token.name)) return result
+      const qualified = context.matchBefore(/\b[A-Za-z_]\w*\.\w*/)
+      if (!qualified) return result
+      const [table, prefix] = qualified.text.split('.')
+      if (!Object.hasOwn(schema, table)) return result
+      return {
+        from: context.pos - prefix.length,
+        options: schema[table].map((label) => ({
+          label,
+          type: 'property',
+          apply: /^[A-Za-z_]\w*$/.test(label) ? label : `"${label.replaceAll('"', '""')}"`,
+        })),
+        validFor: /^\w*$/,
+      }
+    }
+    const extension = SQLite.language.data.of({ autocomplete })
+    viewRef.current?.dispatch({ effects: completions.reconfigure(extension) })
+  }, [completions, schema])
 
   // Заблокированный редактор реально не принимает ввод, а не только выглядит серым.
   useEffect(() => {
