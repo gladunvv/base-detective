@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../core/types.ts'
+import { CaseNotebook } from './CaseNotebook.tsx'
 import { CaseResolution } from './CaseResolution.tsx'
 import { useCheatsheet, titlesFor } from './cheatsheet.ts'
 import { Hints } from './Hints.tsx'
@@ -30,6 +31,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
     submitResolution,
     verdict,
     accepted,
+    acceptedSql,
     hintsRevealed,
     revealHint,
     advance,
@@ -37,6 +39,10 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
   } = engine
   const { entries } = useCheatsheet()
   const teaches = titlesFor(stepTeaches, entries)
+  const solved = resolving || finished ? totalSteps : stepNumber - (accepted ? 0 : 1)
+  const evidence = kase.steps.slice(0, solved).flatMap((item, index) =>
+    item.evidence.map((card) => ({ ...card, stepNumber: index + 1 })),
+  )
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-folder p-6 text-ink">
@@ -66,6 +72,23 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
 
       <Markdown text={kase.intro} className="font-sans text-sm leading-relaxed" />
 
+      {!resolving && kase.steps.some(({ evidence }) => evidence.length > 0) && (
+        <details className="rounded bg-paper p-3 font-sans text-sm">
+          <summary className="cursor-pointer font-semibold">Доска улик · {evidence.length}</summary>
+          {evidence.length > 0 ? (
+            <ul className="mt-3 grid gap-2">
+              {evidence.map(({ id, text, stepNumber: source }) => (
+                <li key={id} className="rounded border border-ink/30 p-2">
+                  <p>{text}</p>
+                  <p className="text-xs">Шаг {source}</p>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2">Улики появятся здесь после проверки запросов.</p>}
+        </details>
+      )}
+      <CaseNotebook caseId={kase.id} acceptedSql={acceptedSql} />
+
       {finished ? (
         <section className="flex flex-col gap-3 rounded bg-paper p-4">
           <Markdown text={kase.epilogue} className="font-sans text-sm leading-relaxed" />
@@ -80,9 +103,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
       ) : resolving && kase.resolution ? (
         <CaseResolution
           resolution={kase.resolution}
-          evidence={kase.steps.flatMap((item, index) =>
-            item.evidence.map((card) => ({ ...card, stepNumber: index + 1 })),
-          )}
+          evidence={evidence}
           feedback={resolutionFeedback}
           onSubmit={submitResolution}
         />

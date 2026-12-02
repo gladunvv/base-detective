@@ -71,6 +71,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState(false)
   const [verdict, setVerdict] = useState<CheckVerdict | null>(null)
+  const [acceptedSql, setAcceptedSql] = useState<string | null>(null)
   const hintsKey = caseHintsKey(kase.id, kase.progress_revision)
   const [hints, setHints] = useState<HintsState>(() => loadHints(hintsKey))
   const [finished, setFinished] = useState(false)
@@ -143,6 +144,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
 
     setVerdict(result)
     if (result.verdict === 'accepted') {
+      setAcceptedSql(sql)
       analytics.stepSolved(kase.id, step.id, stepIndex + 1)
     }
     setBusy(false)
@@ -189,6 +191,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     setSql('')
     setOutcome(null)
     setVerdict(null)
+    setAcceptedSql(null)
     if (next === kase.steps.length && !kase.resolution) {
       finish()
       return
@@ -232,6 +235,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     busy,
     verdict,
     accepted,
+    acceptedSql,
     rejected,
     run,
     submit,
