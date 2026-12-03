@@ -16,22 +16,10 @@ function describeEffect(effect: SqlEffect): string {
 
 /** Правая колонка — машина: ввод запроса и результат, ничего третьего. */
 export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCaseEngine>; learned: string[] }) {
-  const { sql, setSql, run, submit, busy, rejected, accepted, outcome, schema, resetDatabase, step } = engine
+  const { sql, setSql, run, submit, busy, rejected, accepted, outcome, schema, resetDatabase, step, verdict } = engine
 
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto bg-ink p-6">
-      <div className="rounded border border-folder/40 bg-screen/40 p-3">
-        <Terminal
-          value={sql}
-          onChange={setSql}
-          onRun={() => void run()}
-          onSubmit={() => void submit()}
-          canSubmit={!accepted && sql.trim() !== ''}
-          schema={schema}
-          disabled={busy || rejected || !step}
-        />
-      </div>
-
+    <div className="flex h-full min-w-0 flex-1 flex-col gap-3 bg-ink p-4 md:overflow-y-auto md:p-6">
       <div className="flex flex-wrap items-start gap-2">
         <SchemaPanel schema={schema} />
         <CheatSheet learned={learned} />
@@ -44,6 +32,26 @@ export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCase
           {engine.persistsChanges ? 'Вернуть данные к началу шага' : 'Вернуть данные как были'}
         </button>
       </div>
+
+      <div className="rounded border border-folder/40 bg-screen/40 p-3">
+        <Terminal
+          value={sql}
+          onChange={setSql}
+          onRun={() => void run()}
+          onSubmit={() => void submit()}
+          canSubmit={!accepted && sql.trim() !== ''}
+          schema={schema}
+          disabled={busy || rejected || !step}
+        />
+      </div>
+
+      {verdict && (
+        <p role="status" className="self-start font-sans text-sm text-paper md:hidden">
+          <a href="#case-feedback" className="inline-block rounded px-2 py-3 underline underline-offset-4">
+            {accepted ? 'Ответ принят. Продолжить' : 'Посмотреть замечание к ответу'}
+          </a>
+        </p>
+      )}
 
       {engine.persistsChanges && step?.check.mode === 'rowcount' && (
         <p className="font-sans text-sm text-paper">

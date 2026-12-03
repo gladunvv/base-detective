@@ -87,9 +87,14 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
         }),
         // Без имени скринридер объявляет поле просто «текстовое поле» (axe:
         // aria-input-field-name). CodeMirror ставит role=textbox сам, имя — за нами.
-        EditorView.contentAttributes.of({ 'aria-label': 'Поле ввода SQL-запроса' }),
+        EditorView.contentAttributes.of({
+          'aria-label': 'Поле ввода SQL-запроса',
+          autocapitalize: 'off',
+          autocorrect: 'off',
+          spellcheck: 'false',
+        }),
         EditorView.theme({
-          '&': { fontSize: '14px', height: '100%' },
+          '&': { height: '100%' },
           '.cm-content': { fontFamily: 'var(--font-mono)' },
           '.cm-scroller': { overflow: 'auto' },
         }),
@@ -151,22 +156,22 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
       <div
         ref={hostRef}
         aria-disabled={disabled}
-        className="h-64 min-h-32 resize-y overflow-hidden rounded border border-glow/30 bg-screen text-glow aria-disabled:opacity-50"
+        className="h-40 min-h-32 resize-y overflow-hidden rounded border border-glow/30 bg-screen text-base text-glow aria-disabled:opacity-50 md:h-64 md:text-sm"
       />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={onRun}
           disabled={disabled}
-          className="rounded border border-glow px-3 py-1 font-sans text-sm font-semibold text-glow disabled:opacity-50"
+          className="min-h-11 rounded border border-glow px-3 py-1 font-sans text-sm font-semibold text-glow disabled:opacity-50 md:min-h-0"
         >
-          Выполнить ({RUN_SHORTCUT})
+          Выполнить<span className="hidden md:inline"> ({RUN_SHORTCUT})</span>
         </button>
         <button
           type="button"
           onClick={onSubmit}
           disabled={disabled || !canSubmit}
-          className="rounded bg-glow px-3 py-1 font-sans text-sm font-semibold text-ink disabled:opacity-50"
+          className="min-h-11 rounded bg-glow px-3 py-1 font-sans text-sm font-semibold text-ink disabled:opacity-50 md:min-h-0"
         >
           Отправить ответ
         </button>

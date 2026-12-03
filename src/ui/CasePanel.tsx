@@ -45,7 +45,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
   )
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-folder p-6 text-ink">
+    <div className="flex flex-col gap-4 bg-folder p-4 text-ink md:h-full md:overflow-y-auto md:p-6">
       <Link to="/archive" className="self-start font-sans text-sm underline">
         ← К списку дел
       </Link>
@@ -108,7 +108,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
           onSubmit={submitResolution}
         />
       ) : step ? (
-        <section className="flex flex-col gap-4 rounded bg-paper p-4">
+        <section id="case-task" tabIndex={-1} className="flex scroll-mt-16 flex-col gap-4 rounded bg-paper p-4">
           <div>
             <h2 className="font-mono text-sm font-bold tracking-wide uppercase">Задание</h2>
             <Markdown text={step.brief} className="font-sans text-sm leading-relaxed" />
@@ -124,7 +124,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
           <Hints hints={step.hints} revealed={hintsRevealed} onReveal={revealHint} />
 
           {verdict && verdict.verdict !== 'accepted' && (
-            <div className="flex flex-col gap-3">
+            <div id="case-feedback" tabIndex={-1} className="flex scroll-mt-16 flex-col gap-3">
               <p role="status" className="rounded border border-stamp p-3 font-sans text-sm">
                 <strong className="block">{verdict.verdict === 'error' ? 'Ошибка SQL' : 'Ответ не совпал'}</strong>
                 {verdict.verdict === 'rejected' ? verdict.reason : verdict.error}
@@ -140,7 +140,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
           )}
 
           {accepted && (
-            <div className="flex flex-col gap-3">
+            <div id="case-feedback" tabIndex={-1} className="flex scroll-mt-16 flex-col gap-3">
               <Stamp
                 text={verdict?.verdict === 'accepted' ? verdict.note : undefined}
               />
