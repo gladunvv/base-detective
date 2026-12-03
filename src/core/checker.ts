@@ -81,8 +81,6 @@ function compareByMode(check: Check, expected: SqlResult, actual: SqlResult): Co
   switch (check.mode) {
     case 'resultset':
       return compareResultSets(expected, actual, check.ordered)
-        ? { ok: true }
-        : { ok: false, reason: 'результат запроса не совпадает с эталоном' }
     case 'rowcount':
       return compareTableStates(expected, actual)
   }
@@ -105,14 +103,28 @@ function compareByMode(check: Check, expected: SqlResult, actual: SqlResult): Co
  * Потеря от этого почти нулевая: выбранная не та колонка ловится значениями,
  * перепутанный порядок — тоже, лишняя или недостающая — числом колонок.
  */
-function compareResultSets(expected: SqlResult, actual: SqlResult, ordered: boolean): boolean {
-  if (expected.columns.length !== actual.columns.length) return false
-  if (expected.rows.length !== actual.rows.length) return false
-
-  if (ordered) {
-    return expected.rows.every((row, i) => rowEquals(row, actual.rows[i]))
+function compareResultSets(expected: SqlResult, actual: SqlResult, ordered: boolean): Comparison {
+  if (actual.rows.length === 0 && expected.rows.length > 0) {
+    return { ok: false, reason: 'Запрос не вернул строк. Проверьте условия WHERE и связи между таблицами.' }
   }
-  return multisetEquals(expected.rows, actual.rows)
+  if (expected.rows.length === 0 && actual.rows.length > 0) {
+    return { ok: false, reason: 'В ответе есть строки. Проверьте, какие записи должны пройти фильтр.' }
+  }
+  if (expected.columns.length !== actual.columns.length) {
+    return { ok: false, reason: 'Число столбцов отличается. Сверьте список полей после SELECT с заданием.' }
+  }
+  if (expected.rows.length !== actual.rows.length) {
+    return { ok: false, reason: 'Число строк отличается. Проверьте фильтры и возможные повторы.' }
+  }
+
+  if (ordered && expected.rows.every((row, i) => rowEquals(row, actual.rows[i]))) return { ok: true }
+  if (!multisetEquals(expected.rows, actual.rows)) {
+    return { ok: false, reason: 'Значения отличаются. Проверьте выбранные поля, их порядок и условия.' }
+  }
+  if (ordered) {
+    return { ok: false, reason: 'Строки верны, но идут в другом порядке. Проверьте ORDER BY и направление сортировки.' }
+  }
+  return { ok: true }
 }
 
 function rowEquals(a: SqlValue[], b: SqlValue[]): boolean {

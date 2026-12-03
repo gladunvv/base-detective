@@ -125,13 +125,16 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
 
           {verdict && verdict.verdict !== 'accepted' && (
             <div className="flex flex-col gap-3">
-              <Stamp kind="rejected" text={verdict.verdict === 'rejected' ? verdict.reason : verdict.error} />
+              <p role="status" className="rounded border border-stamp p-3 font-sans text-sm">
+                <strong className="block">{verdict.verdict === 'error' ? 'Ошибка SQL' : 'Ответ не совпал'}</strong>
+                {verdict.verdict === 'rejected' ? verdict.reason : verdict.error}
+              </p>
               <button
                 type="button"
                 onClick={retry}
                 className="self-start rounded bg-ink px-3 py-1 font-sans text-sm text-paper"
               >
-                Попробовать ещё раз
+                Исправить запрос
               </button>
             </div>
           )}
@@ -139,7 +142,6 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
           {accepted && (
             <div className="flex flex-col gap-3">
               <Stamp
-                kind="accepted"
                 text={verdict?.verdict === 'accepted' ? verdict.note : undefined}
               />
               {step.outro.trim() !== '' && <Markdown text={step.outro} className="font-sans text-sm leading-relaxed" />}
@@ -210,15 +212,14 @@ function StepDots({ current, total, finished, resolving }: {
   )
 }
 
-function Stamp({ kind, text }: { kind: 'accepted' | 'rejected'; text?: string }) {
-  const label = kind === 'accepted' ? 'ПРИНЯТО' : 'ОТКАЗАНО'
+function Stamp({ text }: { text?: string }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <p
         className="w-fit -rotate-3 border-4 border-stamp px-3 py-1 font-sans text-lg font-extrabold tracking-widest text-stamp"
         role="status"
       >
-        {label}
+        ПРИНЯТО
       </p>
       {text && <p className="font-mono text-sm text-ink">{text}</p>}
     </div>

@@ -154,7 +154,7 @@
         "expect_empty": false
       },
       "hints": [
-        "Отправленный трафик — `upload_gb`.",
+        "Вопрос про отправленный трафик. Как расположить строки, чтобы лидера было видно сразу?",
         "Добавьте `ORDER BY upload_gb DESC` после имени таблицы.",
         "`SELECT room, upload_gb FROM rooms ORDER BY upload_gb DESC`"
       ],
@@ -180,8 +180,8 @@
         "expect_empty": false
       },
       "hints": [
-        "Возьмите `room`, `name`, `gigabytes` и `upload_gb`.",
-        "Отсортируйте по общему трафику, затем ограничьте выдачу одной строкой.",
+        "Какая строка должна оказаться сверху перед тем, как вы обрежете список?",
+        "Сортируйте по `gigabytes DESC` и оставьте одну строку.",
         "`SELECT room, name, gigabytes, upload_gb FROM rooms ORDER BY gigabytes DESC LIMIT 1`"
       ],
       "errors": [],

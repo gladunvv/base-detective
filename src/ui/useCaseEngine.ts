@@ -150,13 +150,10 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     setBusy(false)
   }
 
-  /** Снимает штамп «Отказано» и сворачивает подсказки шага; текст запроса и результат на мониторе остаются. */
+  /** Разрешает исправить запрос, сохраняя открытые подсказки. */
   function retry(): void {
     if (!step || !rejected) return
     setVerdict(null)
-    const next = { ...hints, [step.id]: 0 }
-    setHints(next)
-    saveHints(hintsKey, next)
   }
 
   async function resetDatabase(): Promise<void> {
@@ -182,7 +179,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     }
     setResolutionFeedback(result === 'wrong-version'
       ? 'Эта версия не объясняет находки. Сверьте её с уликами и попробуйте ещё раз.'
-      : 'Проверьте набор улик. Отметьте все факты, которые прямо подтверждают версию.')
+      : 'Доказательства не сходятся. Отметьте недостающие факты и снимите отметки с тех, которые не подтверждают версию.')
   }
 
   function advance(): void {

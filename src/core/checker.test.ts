@@ -257,7 +257,7 @@ describe('resultset', () => {
       playerSql: "SELECT name FROM suspects WHERE job = 'повар'",
       runOnMain: runOnMain(),
     })
-    expect(verdict).toEqual({ verdict: 'rejected', reason: 'результат запроса не совпадает с эталоном' })
+    expect(verdict).toEqual({ verdict: 'rejected', reason: 'Число строк отличается. Проверьте фильтры и возможные повторы.' })
   })
 
   it('переводит ошибку игрока на человеческий язык (фаза 6, errorDict)', async () => {
