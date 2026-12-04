@@ -63,7 +63,7 @@ export function CaseCard({ id, title, coverImage, unlocked, completed }: CaseCar
       <span className="relative w-fit rounded bg-folder/90 px-1 font-mono text-xs">ДЕЛО № {id}</span>
       <span className="relative w-fit rounded bg-folder/90 px-1 font-sans text-sm font-semibold">{title ?? '…'}</span>
       {completed && (
-        <span className="absolute top-2 right-2 -rotate-6 rounded border-3 border-stamp px-1 py-0.5 text-[8cqw] font-sans font-extrabold stamp-ink text-stamp">
+        <span className="absolute top-2 right-2 -rotate-6 rounded border-3 border-stamp bg-paper px-1 py-0.5 text-[8cqw] font-sans font-extrabold text-stamp">
           ЗАКРЫТО
         </span>
       )}

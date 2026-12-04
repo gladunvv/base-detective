@@ -93,11 +93,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
         <section className="flex flex-col gap-3 rounded bg-paper p-4">
           <Markdown text={kase.epilogue} className="font-sans text-sm leading-relaxed" />
           {kase.epilogue_image && (
-            <img
-              src={kase.epilogue_image}
-              alt=""
-              className="w-full max-w-sm animate-[reveal_1.2s_ease-out] rounded border border-ink/20"
-            />
+            <CasePhoto src={kase.epilogue_image} alt={kase.epilogue_image_alt ?? ''} />
           )}
         </section>
       ) : resolving && kase.resolution ? (
@@ -146,11 +142,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
               />
               {step.outro.trim() !== '' && <Markdown text={step.outro} className="font-sans text-sm leading-relaxed" />}
               {step.image && (
-                <img
-                  src={step.image}
-                  alt=""
-                  className="w-full max-w-sm animate-[reveal_1.2s_ease-out] rounded border border-ink/20"
-                />
+                <CasePhoto src={step.image} alt={step.image_alt ?? ''} />
               )}
               <button
                 type="button"
@@ -208,6 +200,14 @@ function StepDots({ current, total, finished, resolving }: {
           />
         </Fragment>
       ))}
+    </div>
+  )
+}
+
+function CasePhoto({ src, alt }: { src: string; alt: string }) {
+  return (
+    <div className="w-full max-w-lg animate-[reveal_1.2s_ease-out] rounded border border-ink/30 bg-folder p-1.5">
+      <img src={src} alt={alt} decoding="async" className="h-auto w-full" />
     </div>
   )
 }

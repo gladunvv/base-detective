@@ -43,7 +43,7 @@ const PAIRS: Pair[] = [
   { what: 'кнопки на тёмном фоне', fg: 'folder', bg: 'ink' },
   { what: 'недоступная папка', fg: ['folder', 0.7], bg: 'ink' },
   { what: 'номер и заголовок дела на карточке', fg: 'ink', bg: 'folder' },
-  { what: 'штамп ЗАКРЫТО на карточке', fg: 'stamp', bg: 'folder' },
+  { what: 'штамп ЗАКРЫТО на карточке', fg: 'stamp', bg: 'paper' },
   { what: 'кружок пройденного шага', fg: 'ink', bg: 'folder', large: true },
   { what: 'кружок будущего шага', fg: ['ink', 0.6], bg: 'folder', large: true },
   { what: 'задание и теория на бумаге', fg: 'ink', bg: 'paper' },

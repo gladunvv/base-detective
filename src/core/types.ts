@@ -62,6 +62,7 @@ export const stepSchema = z.object({
   outro: z.string().default(''),
   /** Путь под public/ (например, "/cases/images/02/s1.svg"). Появляется вместе со штампом «Принято». */
   image: z.string().optional(),
+  image_alt: z.string().optional(),
   /**
    * Про какие конструкции этот шаг — id записей из `public/cheatsheet.json`.
    * Связь идёт через название конструкции, а не через номер дела, поэтому
@@ -99,6 +100,7 @@ export const caseSchema = z
     cover_image: z.string().optional(),
     /** Путь под public/, финальный кадр дела. Показывается с эпилогом, после последнего шага. */
     epilogue_image: z.string().optional(),
+    epilogue_image_alt: z.string().optional(),
   })
   .superRefine((c, ctx) => {
     const seen = new Set<string>()
