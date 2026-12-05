@@ -112,6 +112,30 @@
     "example": "LEFT JOIN trackers t ON t.pet_id = p.id"
   },
   {
+    "id": "is-null",
+    "group": "Условия",
+    "title": "IS NULL",
+    "summary": "Проверяет отсутствие значения.",
+    "form": "WHERE колонка IS NULL",
+    "example": "WHERE bookings.id IS NULL"
+  },
+  {
+    "id": "is-not-null",
+    "group": "Условия",
+    "title": "IS NOT NULL",
+    "summary": "Оставляет заполненные значения.",
+    "form": "WHERE колонка IS NOT NULL",
+    "example": "WHERE bookings.id IS NOT NULL"
+  },
+  {
+    "id": "coalesce",
+    "group": "Значения",
+    "title": "COALESCE",
+    "summary": "Возвращает первый аргумент, отличный от NULL.",
+    "form": "COALESCE(значение, подстановка)",
+    "example": "COALESCE(cards.code, 'без кода')"
+  },
+  {
     "id": "insert",
     "group": "Изменение",
     "title": "INSERT",

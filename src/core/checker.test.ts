@@ -426,7 +426,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -445,6 +445,22 @@ describe.each(['00', '01', '02', '03'])('дело %s.json целиком', (case
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+})
+
+describe('дело 04.json: внешний JOIN и отсутствие брони', () => {
+  it.each([
+    [2, "SELECT r.number, b.id FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id WHERE b.status = 'активна'"],
+    [3, "SELECT r.number, r.displayed_status FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id AND b.status = 'активна' WHERE r.displayed_status = 'занят' AND b.id = NULL"],
+  ] as const)('отклоняет неверный фильтр на шаге с индексом %s', async (index, playerSql) => {
+    const { steps, db } = loadCaseFixture('04')
+    const verdict = await checkAnswer({
+      step: steps[index],
+      playerSql,
+      runOnMain: executorFor(db.schema, db.seed),
+      runOnShadow: executorFor(db.schema, db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 

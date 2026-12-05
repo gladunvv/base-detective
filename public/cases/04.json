@@ -1,0 +1,219 @@
+{
+  "format_version": 1,
+  "id": "04",
+  "title": "Призрак комнаты 404",
+  "topic": "LEFT JOIN, IS NULL, IS NOT NULL, COALESCE",
+  "intro": "В гостинице «Фонарь» табло показывает, что комната 404 занята. Дежурная Лида проверила её в 20:30: за дверью никого. Управляющий попросил разобраться до вечерней сверки. В распоряжении детектива табло, реестр броней и журнал открытий.",
+  "db": {
+    "schema": "CREATE TABLE rooms (id INTEGER PRIMARY KEY, number INTEGER NOT NULL UNIQUE, displayed_status TEXT NOT NULL);\nCREATE TABLE guests (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE bookings (id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES rooms(id), guest_id INTEGER NOT NULL REFERENCES guests(id), status TEXT NOT NULL);\nCREATE TABLE cards (id INTEGER PRIMARY KEY, code TEXT NOT NULL, guest_id INTEGER REFERENCES guests(id));\nCREATE TABLE access_log (id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES rooms(id), card_id INTEGER REFERENCES cards(id), opened_at TEXT NOT NULL);\nCREATE TABLE devices (id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL UNIQUE REFERENCES cards(id), name TEXT NOT NULL, role TEXT NOT NULL);\nCREATE TABLE status_imports (id INTEGER PRIMARY KEY, access_id INTEGER NOT NULL REFERENCES access_log(id), source TEXT NOT NULL, interpreted_as TEXT NOT NULL);",
+    "seed": "INSERT INTO rooms VALUES (1,401,'занят'),(2,402,'занят'),(3,404,'занят'),(4,405,'свободен'),(5,406,'свободен');\nINSERT INTO guests VALUES (1,'Мира'),(2,'Антон'),(3,'Рита');\nINSERT INTO bookings VALUES (1,1,1,'активна'),(2,2,2,'активна'),(3,3,3,'завершена'),(4,5,3,'завершена');\nINSERT INTO cards VALUES (1,'G-41',1),(2,'S-04',NULL),(3,'S-31',NULL),(4,'G-42',2);\nINSERT INTO access_log VALUES (1,1,1,'18:20'),(2,3,2,'20:16'),(3,3,NULL,'20:30'),(4,2,4,'19:01'),(5,4,3,'19:34');\nINSERT INTO devices VALUES (1,2,'Шуршок','робот-уборщик'),(2,3,'Воздух','очиститель');\nINSERT INTO status_imports VALUES (1,1,'карта гостя','гость'),(2,2,'служебная карта','гость'),(3,5,'служебная карта','обслуживание');",
+    "shadow_seed": "INSERT INTO rooms VALUES (21,401,'занят'),(22,402,'занят'),(23,404,'занят'),(24,405,'свободен'),(25,406,'свободен'),(26,407,'занят');\nINSERT INTO guests VALUES (21,'Леон'),(22,'Ира'),(23,'Лев');\nINSERT INTO bookings VALUES (21,21,21,'активна'),(22,22,22,'активна'),(23,23,23,'завершена'),(24,25,23,'завершена');\nINSERT INTO cards VALUES (21,'G-41',21),(22,'S-88',NULL),(23,'S-31',NULL),(24,'G-42',22);\nINSERT INTO access_log VALUES (21,21,21,'18:20'),(22,23,22,'20:11'),(23,23,NULL,'20:30'),(24,22,24,'19:01'),(25,24,23,'19:34');\nINSERT INTO devices VALUES (21,22,'Пылинка','робот-уборщик'),(22,23,'Воздух','очиститель');\nINSERT INTO status_imports VALUES (21,21,'карта гостя','гость'),(22,22,'служебная карта','гость'),(23,25,'служебная карта','обслуживание');"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "brief": "Посмотрите табло четвёртого этажа. Из `rooms` выведите номер комнаты и статус на табло.",
+      "theory": "Табло хранит отметку о занятости в `displayed_status`. Данные о регистрации гостя лежат в отдельном реестре.",
+      "solution": "SELECT number, displayed_status FROM rooms",
+      "hints": [
+        "Номер комнаты — `number`.",
+        "Выведите `number` и `displayed_status` из `rooms`."
+      ],
+      "outro": "Комната 404 помечена как занятая. Проверьте, есть ли у этой отметки подтверждение в реестре.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "board",
+          "text": "На табло комната 404 помечена как занятая."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s2",
+      "brief": "Сопоставьте комнаты с записями реестра. Через `LEFT JOIN` выведите номер комнаты, номер записи `bookings.id` и статус записи.",
+      "theory": "`LEFT JOIN` сохраняет каждую строку левой таблицы. Для комнаты без записи в полях брони будет `NULL`. Например, если присоединить выдачи ключей к списку дверей, двери без выдачи тоже останутся в ответе.",
+      "solution": "SELECT r.number, b.id, b.status FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id",
+      "hints": [
+        "Слева должны стоять `rooms`.",
+        "Свяжите `b.room_id` с `r.id`."
+      ],
+      "outro": "У 404 есть завершённая бронь. У 405 в полях брони стоит NULL: в реестре нет связанной записи.",
+      "teaches": [
+        "left-join"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s3",
+      "brief": "Оставьте в отчёте все номера комнат, но связывайте их только с активными бронями. Выведите номер комнаты и номер активной записи.",
+      "theory": "Условие на правую таблицу в `ON` определяет, что считать совпадением. Если написать `WHERE b.status = 'активна'`, из ответа исчезнут комнаты, которым не нашлось пары: их `b.status` равен `NULL`.",
+      "solution": "SELECT r.number, b.id FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id AND b.status = 'активна'",
+      "hints": [
+        "Сохраните комнаты в левой части соединения.",
+        "Добавьте проверку статуса в `ON`."
+      ],
+      "outro": "У 404 теперь NULL вместо номера брони. Завершённая запись осталась в истории и не подтверждает, что сейчас в комнате есть гость.",
+      "teaches": [
+        "left-join"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s4",
+      "brief": "Найдите номера со статусом «занят» на табло, у которых нет активной брони. Выведите номер и статус на табло.",
+      "theory": "`IS NULL` проверяет отсутствие значения. Проверяйте `b.id`: настоящий первичный ключ заполнен, а при отсутствии пары `LEFT JOIN` подставляет `NULL`. Сравнение `= NULL` такую проверку не заменяет.",
+      "solution": "SELECT r.number, r.displayed_status FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id AND b.status = 'активна' WHERE r.displayed_status = 'занят' AND b.id IS NULL",
+      "hints": [
+        "Возьмите за основу отчёт со всеми комнатами и активными бронями.",
+        "В `WHERE` проверьте табло и отсутствие `b.id`."
+      ],
+      "outro": "Расхождение одно: номер 404. Активной брони для него нет.",
+      "teaches": [
+        "is-null"
+      ],
+      "evidence": [
+        {
+          "id": "no_booking",
+          "text": "У комнаты 404 нет активной брони. Старая бронь завершена."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s5",
+      "brief": "Для проверки реестра покажите номера комнат и коды записей, у которых есть активная бронь.",
+      "theory": "`IS NOT NULL` отбирает заполненные значения. Здесь это обратная проверка: после соединения оставьте только строки с найденной активной бронью.",
+      "solution": "SELECT r.number, b.id FROM rooms AS r LEFT JOIN bookings AS b ON b.room_id = r.id AND b.status = 'активна' WHERE b.id IS NOT NULL",
+      "hints": [
+        "Используйте тот же набор активных броней.",
+        "Замените проверку отсутствия номера записи на проверку его наличия."
+      ],
+      "outro": "Реестр подтверждает гостей в комнатах 401 и 402. Для 404 дежурная предлагает проверить журнал открытий.",
+      "teaches": [
+        "is-not-null"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s6",
+      "brief": "Покажите время каждого открытия комнаты 404 и код карты. Если код отсутствует, выведите «без кода».",
+      "theory": "`COALESCE` возвращает первое значение, которое не равно `NULL`. Например, `COALESCE(phone, 'не указан')` подставляет пояснение для пустого поля телефона.",
+      "solution": "SELECT a.opened_at, COALESCE(c.code, 'без кода') FROM access_log AS a JOIN rooms AS r ON r.id = a.room_id LEFT JOIN cards AS c ON c.id = a.card_id WHERE r.number = 404",
+      "hints": [
+        "Сохраните даже открытия без строки в реестре карт.",
+        "Передайте `c.code` и строку «без кода» в `COALESCE`."
+      ],
+      "outro": "В 20:16 дверь открыли картой S-04. В 20:30 дежурная открыла её механическим ключом, чтобы осмотреть комнату. Найдите, за кем закреплена S-04.",
+      "teaches": [
+        "coalesce"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      },
+      "image": "/cases/images/04/clue.jpg",
+      "image_alt": "Гостиничная карта и журнал регистрации рядом со считывателем."
+    },
+    {
+      "id": "s7",
+      "brief": "Найдите устройство, чьей картой открыли 404. Выведите время, код карты, название и назначение устройства.",
+      "theory": "Реестр оборудования связывает карту с устройством по `card_id`. Если нужно найти именно устройство, оставляйте открытия, которым нашлась такая пара.",
+      "solution": "SELECT a.opened_at, c.code, d.name, d.role FROM access_log AS a JOIN rooms AS r ON r.id = a.room_id JOIN cards AS c ON c.id = a.card_id JOIN devices AS d ON d.card_id = c.id WHERE r.number = 404",
+      "hints": [
+        "Соедините открытие с комнатой и картой.",
+        "Добавьте `devices` по номеру карты и выведите `name` и `role`."
+      ],
+      "outro": "S-04 закреплена за роботом-уборщиком «Шуршок». Осталось выяснить, почему открытие служебной картой изменило статус комнаты.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "device",
+          "text": "Карта S-04 закреплена за роботом-уборщиком «Шуршок»."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    },
+    {
+      "id": "s8",
+      "brief": "Проверьте импорт статуса после открытия 404. Выведите номер комнаты, время открытия, тип источника и то, как система его записала.",
+      "theory": "Связь `status_imports.access_id → access_log.id` позволяет сопоставить статус с конкретным открытием, а не просто с похожей отметкой времени.",
+      "solution": "SELECT r.number, a.opened_at, i.source, i.interpreted_as FROM status_imports AS i JOIN access_log AS a ON a.id = i.access_id JOIN rooms AS r ON r.id = a.room_id WHERE r.number = 404",
+      "hints": [
+        "Начните с таблицы импорта и присоедините запись открытия.",
+        "Через `rooms` ограничьте вывод номером 404."
+      ],
+      "outro": "Импорт записал открытие служебной картой в 20:16 как приход гостя. Теперь можно объяснить, кого табло приняло за постояльца.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "import",
+          "text": "Импорт статуса записал открытие служебной картой как приход гостя."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "ordered": false,
+        "shadow": true
+      }
+    }
+  ],
+  "resolution": {
+    "prompt": "Почему табло считало комнату 404 занятой?",
+    "options": [
+      {
+        "id": "guest",
+        "text": "Гость остался в комнате по активной брони."
+      },
+      {
+        "id": "robot",
+        "text": "Импорт принял визит робота-уборщика за приход гостя."
+      },
+      {
+        "id": "manual",
+        "text": "Дежурная открыла комнату ключом, и это изменило табло."
+      }
+    ],
+    "answer": {
+      "option_id": "robot",
+      "evidence_ids": [
+        "no_booking",
+        "device",
+        "import"
+      ]
+    }
+  },
+  "epilogue": "Лида исправила правило импорта и вернула номер 404 в список свободных. «Шуршок» докатился до зарядки. Единственной жалобой с четвёртого этажа за вечер оказалась его жалоба на крошки под ковриком.",
+  "cover_image": "/cases/images/04/cover.jpg",
+  "epilogue_image": "/cases/images/04/ending.jpg",
+  "epilogue_image_alt": "Круглый робот-уборщик стоит на зарядке в гостиничном коридоре."
+}
