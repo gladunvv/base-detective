@@ -426,7 +426,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -457,6 +457,35 @@ describe('дело 04.json: внешний JOIN и отсутствие брон
     const verdict = await checkAnswer({
       step: steps[index],
       playerSql,
+      runOnMain: executorFor(db.schema, db.seed),
+      runOnShadow: executorFor(db.schema, db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
+  })
+})
+
+describe('дело 06.json: заявки и голоса', () => {
+  it.each([
+    ['seed', ['Робот', 8, 2], ['Лика', 'Картонная коробка', 6]],
+    ['shadow_seed', ['Рыцарь', 9, 2], ['Оля', 'Дракон', 7]],
+  ] as const)('различает голоса и участников на %s', (dataset, merged, winner) => {
+    const kase = loadCaseFixture('06')
+    const db = openDb(SQL, kase.db.schema, kase.db[dataset]!)
+    try {
+      const tally = execReadOnly(db, kase.steps[2].solution)
+      expect(tally.rows.find(([character]) => character === merged[0])).toEqual(merged)
+      expect(execReadOnly(db, kase.steps[7].solution).rows).toEqual([winner])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('отклоняет повторный подсчёт голосов в столбце заявок', async () => {
+    const { steps, db } = loadCaseFixture('06')
+    const step = steps[2]
+    const verdict = await checkAnswer({
+      step,
+      playerSql: step.solution.replace('COUNT(DISTINCT e.id)', 'COUNT(*)'),
       runOnMain: executorFor(db.schema, db.seed),
       runOnShadow: executorFor(db.schema, db.shadow_seed!),
     })

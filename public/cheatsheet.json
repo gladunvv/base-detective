@@ -160,6 +160,14 @@
     "example": "SELECT COUNT(*) FROM orders"
   },
   {
+    "id": "count-distinct",
+    "group": "Подсчёт",
+    "title": "COUNT(DISTINCT ...)",
+    "summary": "Считает разные значения, исключая NULL.",
+    "form": "COUNT(DISTINCT колонка)",
+    "example": "COUNT(DISTINCT entry_id)"
+  },
+  {
     "id": "sum",
     "group": "Подсчёт",
     "title": "SUM",
