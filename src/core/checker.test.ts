@@ -426,7 +426,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -461,6 +461,27 @@ describe('дело 04.json: внешний JOIN и отсутствие брон
       runOnShadow: executorFor(db.schema, db.shadow_seed!),
     })
     expect(verdict.verdict).toBe('rejected')
+  })
+})
+
+describe('дело 05.json: сверка витрины с журналом', () => {
+  it.each([
+    ['seed', [3, 300, 89, 116, 35.1, 240, 30, 30, 24]],
+    ['shadow_seed', [4, 350, 60, 110, 43.5, 252, 24, 74, 15]],
+  ] as const)('подтверждает расчёты на %s', (dataset, expected) => {
+    const kase = loadCaseFixture('05')
+    const db = openDb(SQL, kase.db.schema, kase.db[dataset]!)
+    try {
+      const totals = kase.steps.slice(0, 7).flatMap((step) =>
+        execReadOnly(db, step.solution).rows[0],
+      )
+      const [physical, reported, recalculated] = execReadOnly(db, kase.steps[7].solution).rows[0]
+      expect([...totals, reported]).toEqual(expected)
+      expect(physical).toBe(totals.at(-1))
+      expect(recalculated).toBe(reported)
+    } finally {
+      db.close()
+    }
   })
 })
 

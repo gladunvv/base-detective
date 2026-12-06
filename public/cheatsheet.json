@@ -176,6 +176,38 @@
     "example": "SELECT AVG(total) FROM orders"
   },
   {
+    "id": "min",
+    "group": "Подсчёт",
+    "title": "MIN",
+    "summary": "Возвращает наименьшее значение среди отобранных строк.",
+    "form": "MIN(колонка)",
+    "example": "MIN(units)"
+  },
+  {
+    "id": "max",
+    "group": "Подсчёт",
+    "title": "MAX",
+    "summary": "Возвращает наибольшее значение среди отобранных строк.",
+    "form": "MAX(колонка)",
+    "example": "MAX(units)"
+  },
+  {
+    "id": "round",
+    "group": "Подсчёт",
+    "title": "ROUND",
+    "summary": "Округляет число до указанного числа знаков.",
+    "form": "ROUND(число, знаки)",
+    "example": "ROUND(AVG(units), 1)"
+  },
+  {
+    "id": "as",
+    "group": "Подсчёт",
+    "title": "AS",
+    "summary": "Задаёт псевдоним столбцу или таблице.",
+    "form": "выражение AS имя",
+    "example": "SUM(units) AS total"
+  },
+  {
     "id": "group-by",
     "group": "Подсчёт",
     "title": "GROUP BY",
