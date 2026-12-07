@@ -286,5 +286,37 @@
     "summary": "Оставляет строку внешнего запроса, если подзапрос не нашёл ни одной подходящей записи.",
     "form": "WHERE NOT EXISTS (SELECT 1 FROM таблица WHERE условие)",
     "example": "WHERE NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id)"
+  },
+  {
+    "id": "cast",
+    "group": "Выражения",
+    "title": "CAST",
+    "summary": "Приводит значение к указанному типу. Например, текстовый балл можно превратить в число.",
+    "form": "CAST(выражение AS тип)",
+    "example": "CAST(score AS INTEGER)"
+  },
+  {
+    "id": "case-when",
+    "group": "Выражения",
+    "title": "CASE WHEN",
+    "summary": "Возвращает значение для первой истинной ветки WHEN. Если ни одна не подошла, используется ELSE.",
+    "form": "CASE WHEN условие THEN значение ELSE другое END",
+    "example": "CASE WHEN stunt = 1 THEN 'трюки' ELSE 'без трюков' END"
+  },
+  {
+    "id": "union-all",
+    "group": "Объединение запросов",
+    "title": "UNION ALL",
+    "summary": "Объединяет результаты двух запросов и сохраняет повторы. Колонки должны соответствовать друг другу по позиции.",
+    "form": "SELECT колонки FROM таблица1 UNION ALL SELECT колонки FROM таблица2",
+    "example": "SELECT id FROM studio UNION ALL SELECT id FROM remote"
+  },
+  {
+    "id": "union",
+    "group": "Объединение запросов",
+    "title": "UNION",
+    "summary": "Объединяет результаты двух запросов и оставляет одну копию каждой полностью совпадающей строки.",
+    "form": "SELECT колонки FROM таблица1 UNION SELECT колонки FROM таблица2",
+    "example": "SELECT id FROM studio UNION SELECT id FROM remote"
   }
 ]

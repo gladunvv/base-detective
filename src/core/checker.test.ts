@@ -427,7 +427,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -447,6 +447,34 @@ describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08'])('дело 
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+})
+
+describe('дело 09.json: заявки на кастинг', () => {
+  it.each([
+    [3, 4],
+    [4, 3],
+  ] as const)('различает результаты UNION и UNION ALL на шаге с индексом %i', async (index, otherIndex) => {
+    const kase = loadCaseFixture('09')
+    const verdict = await checkAnswer({
+      step: kase.steps[index]!,
+      playerSql: kase.steps[otherIndex]!.solution,
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: executorFor(kase.db.schema, kase.db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
+  })
+
+  it('отклоняет отбор со сравнением текстовых баллов', async () => {
+    const kase = loadCaseFixture('09')
+    const step = kase.steps[7]!
+    const verdict = await checkAnswer({
+      step,
+      playerSql: step.solution.replaceAll('CAST(score AS INTEGER) >=', 'score >='),
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: executorFor(kase.db.schema, kase.db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 
