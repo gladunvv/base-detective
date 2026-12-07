@@ -1,0 +1,194 @@
+{
+  "format_version": 1,
+  "id": "08",
+  "title": "Заговор пропавших носков",
+  "topic": "Подзапросы, IN (SELECT …), EXISTS, NOT EXISTS",
+  "intro": "В прачечной стали возвращать неполные пары носков. Клиенты подозревают, что в сушилке «Север» живёт носкоед. У хозяйки есть журнал партий и журнал выдачи по биркам. Сверьте записи до того, как она вызовет охотника на сушилки.",
+  "db": {
+    "schema": "CREATE TABLE laundry_orders (id INTEGER PRIMARY KEY, customer TEXT NOT NULL);\nCREATE TABLE batches (id INTEGER PRIMARY KEY, dryer TEXT NOT NULL);\nCREATE TABLE socks (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES laundry_orders(id), batch_id INTEGER NOT NULL REFERENCES batches(id), pattern TEXT NOT NULL);\nCREATE TABLE pickups (sock_id INTEGER PRIMARY KEY REFERENCES socks(id), order_id INTEGER NOT NULL REFERENCES laundry_orders(id));",
+    "seed": "INSERT INTO laundry_orders VALUES (11,'Лида'),(12,'Борис'),(13,'Рая'),(14,'Миша'),(15,'Аня');\nINSERT INTO batches VALUES (21,'Север'),(22,'Юг'),(23,'Север');\nINSERT INTO socks VALUES (101,11,21,'красная полоска'),(102,11,21,'красная полоска'),(103,12,21,'белый'),(104,12,21,'белый'),(105,13,23,'синие звёзды'),(106,13,23,'синие звёзды'),(107,14,22,'жёлтый'),(108,14,22,'жёлтый');\nINSERT INTO pickups VALUES (101,11),(102,12),(103,12),(104,12),(105,13),(106,12),(107,14);",
+    "shadow_seed": "INSERT INTO laundry_orders VALUES (51,'Вика'),(52,'Толя'),(53,'Саша'),(54,'Нина'),(55,'Олег'),(56,'Юра');\nINSERT INTO batches VALUES (31,'Север'),(32,'Восток'),(33,'Юг');\nINSERT INTO socks VALUES (201,51,31,'горошек'),(202,51,31,'горошек'),(203,52,31,'зелёный'),(204,52,31,'зелёный'),(205,53,32,'фиолетовый'),(206,53,32,'фиолетовый'),(207,54,32,'ромбы'),(208,55,33,'серый'),(209,55,33,'серый');\nINSERT INTO pickups VALUES (201,52),(202,52),(203,52),(204,52),(205,53),(206,54),(207,54),(208,55);"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "brief": "Выведите номер заказа и имя клиента.",
+      "theory": "Каждый носок получает свою бирку. В socks указан исходный заказ и партия сушки. В pickups записано, по какому заказу оператор фактически выдал носок.",
+      "solution": "SELECT id, customer FROM laundry_orders",
+      "hints": [
+        "Возьмите обе колонки из laundry_orders."
+      ],
+      "outro": "Список заказов готов. Проверим сушилку, на которую жаловались клиенты.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s2",
+      "brief": "Выведите номер и узор каждого носка, который сушился в «Севере». Сначала подзапросом найдите номера партий этой сушилки.",
+      "theory": "`IN (SELECT …)` проверяет, входит ли значение в список из подзапроса. Подзапрос возвращает одну колонку.",
+      "solution": "SELECT id, pattern FROM socks WHERE batch_id IN (SELECT id FROM batches WHERE dryer = 'Север')",
+      "hints": [
+        "Проверьте отдельно, какие id возвращает запрос к batches.",
+        "Сравните эти номера с socks.batch_id."
+      ],
+      "outro": "Нашлись бирки из нескольких партий «Севера». Откроем журнал выдачи.",
+      "teaches": [
+        "in-subquery"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s3",
+      "brief": "Соедините заказы с выдачами по номеру заказа выдачи. Покажите номер заказа и номер выданного по нему носка. Оставьте строку на каждую выдачу.",
+      "theory": "JOIN возвращает строку для каждого совпадения. Если у заказа несколько выдач, его номер повторится.",
+      "solution": "SELECT o.id, p.sock_id FROM laundry_orders AS o JOIN pickups AS p ON p.order_id = o.id",
+      "hints": [
+        "Соедините laundry_orders.id и pickups.order_id."
+      ],
+      "outro": "Один заказ может встречаться в журнале несколько раз.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s4",
+      "brief": "Покажите номер и имя клиента каждого заказа, по которому есть хотя бы одна выдача. Используйте EXISTS и верните по одной строке на заказ.",
+      "theory": "EXISTS проверяет, вернул ли подзапрос хотя бы одну строку. Условие `p.order_id = o.id` связывает подзапрос с текущим заказом. Одна выдача и десять выдач дают одинаковый ответ «да».",
+      "solution": "SELECT o.id, o.customer FROM laundry_orders AS o WHERE EXISTS (SELECT 1 FROM pickups AS p WHERE p.order_id = o.id)",
+      "hints": [
+        "Выводите колонки из laundry_orders.",
+        "В подзапросе достаточно SELECT 1. Важно наличие строки."
+      ],
+      "outro": "Теперь каждый подходящий заказ показан один раз.",
+      "teaches": [
+        "exists"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s5",
+      "brief": "Найдите носки, у которых вообще нет записи о выдаче. Покажите номер и узор.",
+      "theory": "NOT EXISTS оставляет строку, когда подзапрос не нашёл ни одного совпадения. Сравнение по бирке проверяет выдачу конкретного носка.",
+      "solution": "SELECT s.id, s.pattern FROM socks AS s WHERE NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id)",
+      "hints": [
+        "Начните с таблицы socks.",
+        "Внутри NOT EXISTS ищите выдачу с номером текущей бирки."
+      ],
+      "outro": "Одна бирка есть в журнале сушки, но выдачи для неё нет. Остальные носки кому-то выдали.",
+      "teaches": [
+        "not-exists"
+      ],
+      "evidence": [
+        {
+          "id": "unlogged",
+          "text": "У одной бирки совсем нет строки выдачи."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s6",
+      "brief": "Найдите носки, которые выдали по другому заказу. Покажите номер носка, исходный заказ и заказ фактической выдачи.",
+      "theory": "Соедините записи по бирке. После соединения сравните исходный номер заказа с номером из журнала выдачи.",
+      "solution": "SELECT s.id, s.order_id, p.order_id FROM socks AS s JOIN pickups AS p ON p.sock_id = s.id WHERE s.order_id <> p.order_id",
+      "hints": [
+        "Общее поле для соединения — номер носка.",
+        "В WHERE сравните две колонки order_id."
+      ],
+      "outro": "Часть носков выдали по чужим квитанциям.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "mismatch",
+          "text": "Несколько носков выдали по заказам, отличным от исходных."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      },
+      "image": "/cases/images/08/clue.jpg",
+      "image_alt": "Полосатый носок лежит у двух разных квитанций на столе сортировки."
+    },
+    {
+      "id": "s7",
+      "brief": "Найдите все носки, которые не выдали по исходному заказу. Покажите номер бирки, исходный заказ и узор. Учтите ошибочные выдачи и носки без выдачи.",
+      "theory": "У правильной выдачи совпадают два поля. Запись о выдаче по чужому заказу пройдёт проверку по бирке, но не по исходному заказу.",
+      "solution": "SELECT s.id, s.order_id, s.pattern FROM socks AS s WHERE NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id AND p.order_id = s.order_id)",
+      "hints": [
+        "В подзапросе ищите именно правильную выдачу.",
+        "Свяжите записи по бирке и исходному заказу через AND."
+      ],
+      "outro": "В списке и носки из чужих пакетов, и один носок без записи.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s8",
+      "brief": "Покажите номер и имя каждого клиента, которому не выдали хотя бы один его носок по исходному заказу. Каждый заказ покажите один раз.",
+      "theory": "Внешний EXISTS ищет хотя бы один носок заказа. Внутренний NOT EXISTS проверяет, что для этого носка нет правильной выдачи.",
+      "solution": "SELECT o.id, o.customer FROM laundry_orders AS o WHERE EXISTS (SELECT 1 FROM socks AS s WHERE s.order_id = o.id AND NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id AND p.order_id = s.order_id))",
+      "hints": [
+        "В среднем запросе отберите носки текущего заказа.",
+        "Возьмите условие правильной выдачи из прошлого шага."
+      ],
+      "outro": "Теперь прачечная знает, с кем связаться по поводу пропавших носков.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    }
+  ],
+  "resolution": {
+    "prompt": "Что объясняет большинство пропаж и какая загадка осталась?",
+    "options": [
+      {
+        "id": "dryer",
+        "text": "Все носки проглотила одна сушилка."
+      },
+      {
+        "id": "orders",
+        "text": "Часть носков выдали по чужим заказам. Для одного носка записи о выдаче нет совсем."
+      },
+      {
+        "id": "all",
+        "text": "Все носки остались в прачечной, а журнал выдачи пуст."
+      }
+    ],
+    "answer": {
+      "option_id": "orders",
+      "evidence_ids": [
+        "mismatch",
+        "unlogged"
+      ]
+    }
+  },
+  "epilogue": "Хозяйка сверила бирки с квитанциями и вернула два носка владельцам. Последний так и не нашёлся. Над корзиной она повесила одинокий носок на прищепке и объявила его приманкой для носкоеда.",
+  "cover_image": "/cases/images/08/cover.jpg",
+  "epilogue_image": "/cases/images/08/ending.jpg",
+  "epilogue_image_alt": "Одинокий носок висит на прищепке перед сушилками."
+}

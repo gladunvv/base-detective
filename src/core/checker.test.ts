@@ -427,7 +427,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06', '07'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -447,6 +447,23 @@ describe.each(['00', '01', '02', '03', '04', '05', '06', '07'])('дело %s.jso
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+})
+
+describe('дело 08.json: журнал выдачи носков', () => {
+  it.each([
+    [3, 'SELECT o.id, o.customer FROM laundry_orders AS o JOIN pickups AS p ON p.order_id = o.id'],
+    [4, 'SELECT id, pattern FROM socks WHERE id = 108'],
+    [6, 'SELECT s.id, s.order_id, s.pattern FROM socks AS s WHERE NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id)'],
+  ] as const)('отклоняет ошибочное решение шага с индексом %i', async (index, playerSql) => {
+    const kase = loadCaseFixture('08')
+    const verdict = await checkAnswer({
+      step: kase.steps[index]!,
+      playerSql,
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: executorFor(kase.db.schema, kase.db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 

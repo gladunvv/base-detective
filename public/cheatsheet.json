@@ -262,5 +262,29 @@
     "summary": "Отменяет изменения открытой транзакции.",
     "form": "ROLLBACK;",
     "example": "ROLLBACK;"
+  },
+  {
+    "id": "in-subquery",
+    "group": "Подзапросы",
+    "title": "IN (SELECT …)",
+    "summary": "Проверяет, есть ли значение в списке из подзапроса. Подзапрос возвращает одну колонку.",
+    "form": "WHERE колонка IN (SELECT колонка FROM таблица WHERE условие)",
+    "example": "WHERE batch_id IN (SELECT id FROM batches WHERE dryer = 'Север')"
+  },
+  {
+    "id": "exists",
+    "group": "Подзапросы",
+    "title": "EXISTS",
+    "summary": "Проверяет, вернул ли подзапрос хотя бы одну строку. SELECT 1 подчёркивает, что значения колонок не используются.",
+    "form": "WHERE EXISTS (SELECT 1 FROM таблица WHERE условие)",
+    "example": "WHERE EXISTS (SELECT 1 FROM pickups AS p WHERE p.order_id = o.id)"
+  },
+  {
+    "id": "not-exists",
+    "group": "Подзапросы",
+    "title": "NOT EXISTS",
+    "summary": "Оставляет строку внешнего запроса, если подзапрос не нашёл ни одной подходящей записи.",
+    "form": "WHERE NOT EXISTS (SELECT 1 FROM таблица WHERE условие)",
+    "example": "WHERE NOT EXISTS (SELECT 1 FROM pickups AS p WHERE p.sock_id = s.id)"
   }
 ]
