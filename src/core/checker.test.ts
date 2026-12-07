@@ -5,6 +5,7 @@ import initSqlJs, { type SqlJsStatic } from 'sql.js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { checkAnswer, type FreshExecutor } from './checker.ts'
 import { execReadOnly, execSql, openDb, READ_ONLY_QUERY_ERROR } from './sqlite.ts'
+import { caseHistory } from './caseHistory.ts'
 import { parseCase } from './caseLoader.ts'
 import type { Case, Check, Step } from './types.ts'
 
@@ -16,10 +17,10 @@ beforeAll(async () => {
 })
 
 /** Executor «как в проде»: свежая база на каждый вызов, никакого общего состояния между ними. */
-function executorFor(schema: string, seed: string): FreshExecutor {
+function executorFor(schema: string, seed: string, history: readonly string[] = []): FreshExecutor {
   return (sql, policy) =>
     Promise.resolve().then(() => {
-      const db = openDb(SQL, schema, seed)
+      const db = openDb(SQL, schema, seed, history)
       try {
         return { ok: true as const, result: execSql(db, sql, policy) }
       } catch (error) {
@@ -426,7 +427,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06', '07'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -434,16 +435,50 @@ describe.each(['00', '01', '02', '03', '04', '05', '06'])('дело %s.json це
   })
 
   it('решение каждого шага засчитывается', async () => {
-    for (const step of kase.steps) {
+    for (const [index, step] of kase.steps.entries()) {
+      const history = caseHistory(kase, index)
       const verdict = await checkAnswer({
         step,
         playerSql: step.solution,
-        runOnMain: executorFor(kase.db.schema, kase.db.seed),
+        runOnMain: executorFor(kase.db.schema, kase.db.seed, history),
         runOnShadow: kase.db.shadow_seed
-          ? executorFor(kase.db.schema, kase.db.shadow_seed)
+          ? executorFor(kase.db.schema, kase.db.shadow_seed, history)
           : undefined,
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
+    }
+  })
+})
+
+describe('дело 07.json: изменения в музейном реестре', () => {
+  it.each([
+    [2, "UPDATE registry SET location = 'витрина А'"],
+    [3, 'DELETE FROM registry'],
+    [5, "BEGIN; UPDATE registry SET location = 'запасник'; ROLLBACK;"],
+    [5, "BEGIN; UPDATE registry SET location = 'запасник' WHERE inventory = 'M-12'; COMMIT;"],
+    [7, "BEGIN; UPDATE registry SET location = 'витрина Б' WHERE inventory = 'M-12'; ROLLBACK;"],
+  ] as const)('отклоняет неверное изменение на шаге с индексом %s', async (index, playerSql) => {
+    const kase = loadCaseFixture('07')
+    const history = caseHistory(kase, index)
+    const { steps, db } = kase
+    const verdict = await checkAnswer({
+      step: steps[index],
+      playerSql,
+      runOnMain: executorFor(db.schema, db.seed, history),
+      runOnShadow: executorFor(db.schema, db.shadow_seed!, history),
+    })
+    expect(verdict.verdict).toBe('rejected')
+  })
+
+  it('воспроизводит откат и последующую фиксацию из истории', () => {
+    const kase = loadCaseFixture('07')
+    for (const [index, expected] of [[6, [['M-12', 'стол сверки'], ['M-13', 'стол сверки']]], [8, [['M-12', 'витрина Б'], ['M-13', 'витрина В']]]] as const) {
+      const db = openDb(SQL, kase.db.schema, kase.db.seed, caseHistory(kase, index))
+      try {
+        expect(execReadOnly(db, "SELECT inventory, location FROM registry WHERE inventory IN ('M-12', 'M-13') ORDER BY inventory").rows).toEqual(expected)
+      } finally {
+        db.close()
+      }
     }
   })
 })

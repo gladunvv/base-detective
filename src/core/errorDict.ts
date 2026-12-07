@@ -7,7 +7,7 @@
  * словарь — так и просит роадмапа. Формат у них проще (`match`/`say` —
  * обе строки, без групп захвата): их пишет автор дела в JSON, а не программист.
  */
-import { READ_ONLY_QUERY_ERROR, WRITE_QUERY_ERROR } from './sqlite.ts'
+import { READ_ONLY_QUERY_ERROR, TRANSACTION_QUERY_ERROR, WRITE_QUERY_ERROR } from './sqlite.ts'
 import type { ErrorRule } from './types.ts'
 
 type DictRule = { match: RegExp; say: (m: RegExpMatchArray) => string }
@@ -69,7 +69,7 @@ export function translateError(rawMessage: string, stepRules: ErrorRule[] = []):
   if (rawMessage === READ_ONLY_QUERY_ERROR || rawMessage === 'attempt to write a readonly database') {
     return READ_ONLY_QUERY_ERROR
   }
-  if (rawMessage === WRITE_QUERY_ERROR) return WRITE_QUERY_ERROR
+  if (rawMessage === WRITE_QUERY_ERROR || rawMessage === TRANSACTION_QUERY_ERROR) return rawMessage
   for (const rule of stepRules) {
     if (new RegExp(rule.match, 'i').test(rawMessage)) return rule.say
   }

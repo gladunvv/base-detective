@@ -230,5 +230,37 @@
     "summary": "Фильтр по группам, а не по строкам. `WHERE` отсеивает строки до группировки и поэтому не умеет сравнивать суммы.",
     "form": "GROUP BY колонка HAVING COUNT(*) > значение",
     "example": "GROUP BY department HAVING SUM(total) > 100000"
+  },
+  {
+    "id": "delete",
+    "title": "DELETE",
+    "group": "Изменение данных",
+    "summary": "Удаляет строки, выбранные условием WHERE.",
+    "form": "DELETE FROM таблица WHERE условие",
+    "example": "DELETE FROM таблица WHERE условие"
+  },
+  {
+    "id": "begin",
+    "title": "BEGIN",
+    "group": "Изменение данных",
+    "summary": "Открывает транзакцию.",
+    "form": "BEGIN;",
+    "example": "BEGIN;"
+  },
+  {
+    "id": "commit",
+    "title": "COMMIT",
+    "group": "Изменение данных",
+    "summary": "Фиксирует все изменения открытой транзакции.",
+    "form": "COMMIT;",
+    "example": "COMMIT;"
+  },
+  {
+    "id": "rollback",
+    "title": "ROLLBACK",
+    "group": "Изменение данных",
+    "summary": "Отменяет изменения открытой транзакции.",
+    "form": "ROLLBACK;",
+    "example": "ROLLBACK;"
   }
 ]

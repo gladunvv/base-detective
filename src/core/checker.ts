@@ -7,7 +7,7 @@
  * прогнать обоих ровно на одинаковых стартовых данных.
  */
 import { translateError } from './errorDict.ts'
-import type { RunOutcome, SqlPolicy, SqlResult, SqlValue } from './sqlite.ts'
+import type { RunOutcome, SqlPolicy, SqlResult, SqlValue, TableSnapshot } from './sqlite.ts'
 import type { Check, ErrorRule, Step } from './types.ts'
 
 export type CheckVerdict =
@@ -60,7 +60,7 @@ async function runBoth(
   stepErrors: ErrorRule[],
   run: FreshExecutor,
 ): Promise<CheckVerdict> {
-  const policy = check.mode === 'rowcount' ? 'verify-write' : 'read'
+  const policy = check.mode === 'transaction' ? 'transaction' : check.mode === 'rowcount' ? 'verify-write' : 'read'
   const player = await run(playerSql, policy)
   // Ошибка игрока — единственная, которую переводим: она дойдёт до экрана.
   // Ошибка эталона ниже — сигнал о поломке самого дела, её нарочно не переводим.
@@ -82,6 +82,14 @@ function compareByMode(check: Check, expected: SqlResult, actual: SqlResult): Co
     case 'resultset':
       return compareResultSets(expected, actual, check.ordered)
     case 'rowcount':
+      return compareTableStates(expected, actual)
+    case 'transaction':
+      if (!expected.transaction || !actual.transaction || expected.transaction.end !== actual.transaction.end) {
+        return { ok: false, reason: 'Проверьте, нужно сохранить или отменить транзакцию.' }
+      }
+      if (!sameTables(expected.transaction.beforeEnd, actual.transaction.beforeEnd)) {
+        return { ok: false, reason: 'Перед завершением транзакции данные отличаются. Проверьте изменения внутри неё.' }
+      }
       return compareTableStates(expected, actual)
   }
 }
@@ -173,15 +181,17 @@ function compareTableStates(expected: SqlResult, actual: SqlResult): Comparison 
   if (!expectedTables || !actualTables) {
     return { ok: false, reason: 'Для проверки отправьте одну команду INSERT, UPDATE или DELETE.' }
   }
-  const sameState = expectedTables.length === actualTables.length &&
-    expectedTables.every(({ table, rows }, i) => {
-      const other = actualTables[i]
-      return table === other.table && rows.length === other.rows.length &&
-        rows.every((row, j) => row === other.rows[j])
-    })
-  return sameState
+  return sameTables(expectedTables, actualTables)
     ? { ok: true }
     : { ok: false, reason: 'Данные после запроса не совпадают с эталоном. Проверьте строки и значения.' }
+}
+
+function sameTables(expected: TableSnapshot[], actual: TableSnapshot[]): boolean {
+  return expected.length === actual.length && expected.every(({ table, rows }, i) => {
+    const other = actual[i]
+    return table === other.table && rows.length === other.rows.length &&
+      rows.every((row, j) => row === other.rows[j])
+  })
 }
 
 // --- require / forbid -------------------------------------------------------

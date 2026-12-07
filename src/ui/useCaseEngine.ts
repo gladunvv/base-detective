@@ -108,7 +108,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     if (!step || busy || rejected) return
 
     setBusy(true)
-    const live = await runner.exec(sql, step.check.mode === 'rowcount' ? 'write' : 'read')
+    const live = await runner.exec(sql, step.check.mode === 'resultset' ? 'read' : 'write')
     if (!live.ok) {
       setOutcome({ kind: 'error', message: translateError(live.error, step.errors) })
       analytics.queryFailed(kase.id, step.id)

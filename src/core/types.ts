@@ -16,7 +16,7 @@ export const errorRuleSchema = z.object({
   say: z.string().min(1),
 })
 
-export const checkModeSchema = z.enum(['resultset', 'rowcount'])
+export const checkModeSchema = z.enum(['resultset', 'rowcount', 'transaction'])
 
 export const checkSchema = z.object({
     mode: checkModeSchema,
@@ -79,7 +79,7 @@ export const dbSchema = z.object({
   /** Те же таблицы, другие значения. Нужен, если хоть один шаг просит `check.shadow`. */
   shadow_seed: z.string().optional(),
   /**
-   * Каждый шаг начинается с воспроизведённых эталонов предыдущих шагов rowcount.
+   * Каждый шаг начинается с воспроизведённых эталонов прежних изменений и транзакций.
    */
   persist_between_steps: z.boolean().default(false),
 })

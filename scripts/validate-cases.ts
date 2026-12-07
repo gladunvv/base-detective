@@ -75,6 +75,10 @@ function checkSolutions(SQL: SqlJsStatic, kase: Case, label: 'seed' | 'shadow_se
       break
     }
     try {
+      if (step.check.mode === 'transaction') {
+        execSql(db, step.solution, 'transaction')
+        continue
+      }
       if (step.check.mode === 'rowcount') {
         if (!execSql(db, step.solution, 'verify-write').snapshot) {
           problems.push(`шаг ${step.id}: эталон для rowcount должен быть командой INSERT, UPDATE или DELETE`)

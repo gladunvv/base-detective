@@ -53,6 +53,11 @@ export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCase
         </p>
       )}
 
+      {step?.check.mode === 'transaction' && (
+        <p className="font-sans text-sm text-paper">
+          «Выполнить» запускает одну команду для пробы. На проверку отправьте весь блок от BEGIN до COMMIT или ROLLBACK.
+        </p>
+      )}
       {engine.persistsChanges && step?.check.mode === 'rowcount' && (
         <p className="font-sans text-sm text-paper">
           Пробные изменения видны в терминале. При отправке ответа база вернётся к началу шага.
