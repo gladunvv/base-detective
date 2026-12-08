@@ -427,7 +427,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -447,6 +447,24 @@ describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09'])('д�
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+})
+
+describe('дело 10.json: последовательность событий рейса', () => {
+  it.each([
+    ['сравнение без даты', 'event_at < previous_at', 'substr(event_at, 12) < substr(previous_at, 12)'],
+    ['сортировка по ошибочному времени', 'ORDER BY event_no, id', 'ORDER BY event_at, id'],
+    ['соседние рейсы одного поезда', 'PARTITION BY train, service_day ORDER BY event_no, id', 'PARTITION BY train ORDER BY event_no, id'],
+  ])('отклоняет ошибочное решение: %s', async (_name, original, replacement) => {
+    const kase = loadCaseFixture('10')
+    const step = kase.steps[6]!
+    const verdict = await checkAnswer({
+      step,
+      playerSql: step.solution.replace(original, replacement),
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: executorFor(kase.db.schema, kase.db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 

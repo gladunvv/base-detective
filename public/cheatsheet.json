@@ -318,5 +318,45 @@
     "summary": "Объединяет результаты двух запросов и оставляет одну копию каждой полностью совпадающей строки.",
     "form": "SELECT колонки FROM таблица1 UNION SELECT колонки FROM таблица2",
     "example": "SELECT id FROM studio UNION SELECT id FROM remote"
+  },
+  {
+    "id": "with",
+    "group": "Подзапросы",
+    "title": "WITH (CTE)",
+    "summary": "Даёт имя результату запроса. Основной запрос может обращаться к нему как к таблице.",
+    "form": "WITH имя AS (SELECT …) SELECT … FROM имя",
+    "example": "WITH departures AS (SELECT * FROM timetable WHERE event_no = 2) SELECT * FROM departures"
+  },
+  {
+    "id": "row-number",
+    "group": "Оконные функции",
+    "title": "ROW_NUMBER()",
+    "summary": "Нумерует строки окна начиная с 1. В каждой группе нумерация начинается заново.",
+    "form": "ROW_NUMBER() OVER (ORDER BY колонка)",
+    "example": "ROW_NUMBER() OVER (ORDER BY id)"
+  },
+  {
+    "id": "over",
+    "group": "Оконные функции",
+    "title": "OVER",
+    "summary": "Задаёт окно для функции: какие строки рассматриваются вместе и в каком порядке.",
+    "form": "функция() OVER (PARTITION BY группа ORDER BY порядок)",
+    "example": "ROW_NUMBER() OVER (PARTITION BY train ORDER BY id)"
+  },
+  {
+    "id": "partition-by",
+    "group": "Оконные функции",
+    "title": "PARTITION BY",
+    "summary": "Делит результат на группы внутри окна. Оконная функция вычисляется отдельно для каждой группы, сохраняя её строки.",
+    "form": "OVER (PARTITION BY колонки ORDER BY порядок)",
+    "example": "ROW_NUMBER() OVER (PARTITION BY train, service_day ORDER BY id)"
+  },
+  {
+    "id": "lag",
+    "group": "Оконные функции",
+    "title": "LAG()",
+    "summary": "Берёт значение из предыдущей строки в порядке окна. Для первой строки по умолчанию возвращает NULL.",
+    "form": "LAG(колонка) OVER (PARTITION BY группа ORDER BY порядок)",
+    "example": "LAG(event_at) OVER (PARTITION BY train, service_day ORDER BY event_no)"
   }
 ]

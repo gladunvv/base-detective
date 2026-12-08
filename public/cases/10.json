@@ -1,0 +1,227 @@
+{
+  "format_version": 1,
+  "id": "10",
+  "title": "День сурка на вокзале",
+  "topic": "WITH, ROW_NUMBER(), OVER, PARTITION BY, LAG()",
+  "intro": "На маленьком вокзале электронное табло показало одно отправление несколько раз, да ещё раньше прибытия. Пассажир на скамейке уверяет, что уже проживал это утро. Дежурная дала вам расписание табло, журнал платформы и историю синхронизации. Сверьте записи, пока пассажир снова не купил тот же билет.",
+  "db": {
+    "schema": "CREATE TABLE sync_log (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, packet_day TEXT NOT NULL);\nCREATE TABLE timetable (id INTEGER PRIMARY KEY, train TEXT NOT NULL, service_day TEXT NOT NULL, event_no INTEGER NOT NULL, event_at TEXT NOT NULL, sync_id INTEGER NOT NULL REFERENCES sync_log(id));\nCREATE TABLE dispatcher_log (train TEXT NOT NULL, service_day TEXT NOT NULL, event_no INTEGER NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY (train, service_day, event_no));",
+    "seed": "INSERT INTO sync_log VALUES (1,'плановый','2026-11-04'),(2,'плановый','2026-11-05'),(3,'повтор','2026-11-04');\nINSERT INTO timetable VALUES\n  (101,'К-7','2026-11-04',1,'2026-11-04 06:35',1),\n  (102,'К-7','2026-11-04',2,'2026-11-04 06:47',1),\n  (103,'К-7','2026-11-05',1,'2026-11-05 07:05',2),\n  (104,'К-7','2026-11-05',2,'2026-11-05 06:47',3),\n  (105,'К-7','2026-11-05',2,'2026-11-05 06:47',3),\n  (106,'М-2','2026-11-04',1,'2026-11-04 23:57',1),\n  (107,'М-2','2026-11-04',2,'2026-11-05 00:08',1),\n  (108,'М-2','2026-11-05',1,'2026-11-05 09:10',2),\n  (109,'М-2','2026-11-05',2,'2026-11-05 09:16',2);\nINSERT INTO dispatcher_log VALUES\n  ('К-7','2026-11-04',1,'2026-11-04 06:35'),('К-7','2026-11-04',2,'2026-11-04 06:47'),\n  ('К-7','2026-11-05',1,'2026-11-05 07:05'),('К-7','2026-11-05',2,'2026-11-05 07:17'),\n  ('М-2','2026-11-04',1,'2026-11-04 23:57'),('М-2','2026-11-04',2,'2026-11-05 00:08'),\n  ('М-2','2026-11-05',1,'2026-11-05 09:10'),('М-2','2026-11-05',2,'2026-11-05 09:16');",
+    "shadow_seed": "INSERT INTO sync_log VALUES (21,'плановый','2026-11-04'),(22,'плановый','2026-11-05'),(23,'повтор','2026-11-03');\nINSERT INTO timetable VALUES\n  (201,'Т-9','2026-11-04',1,'2026-11-04 23:52',21),\n  (202,'Т-9','2026-11-04',2,'2026-11-05 00:03',21),\n  (203,'Т-9','2026-11-05',1,'2026-11-05 08:30',22),\n  (204,'Т-9','2026-11-05',2,'2026-11-05 08:12',23),\n  (205,'Т-9','2026-11-05',2,'2026-11-05 08:12',23),\n  (206,'Т-9','2026-11-05',2,'2026-11-05 08:12',23),\n  (207,'Р-4','2026-11-05',1,'2026-11-05 07:01',22),\n  (208,'Р-4','2026-11-05',2,'2026-11-05 07:12',22);\nINSERT INTO dispatcher_log VALUES\n  ('Т-9','2026-11-04',1,'2026-11-04 23:52'),('Т-9','2026-11-04',2,'2026-11-05 00:03'),\n  ('Т-9','2026-11-05',1,'2026-11-05 08:30'),('Т-9','2026-11-05',2,'2026-11-05 08:43'),\n  ('Р-4','2026-11-05',1,'2026-11-05 07:01'),('Р-4','2026-11-05',2,'2026-11-05 07:12');"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "brief": "Выведите поезд, день рейса, номер события и время с табло за день рейса 2026-11-05.",
+      "theory": "В timetable событие 1 означает прибытие, событие 2 — отправление. День рейса в service_day остаётся тем же, если поезд отправляется после полуночи. Колонка event_at содержит дату и время целиком.",
+      "solution": "SELECT train, service_day, event_no, event_at FROM timetable WHERE service_day = '2026-11-05'",
+      "hints": [
+        "Фильтруйте по service_day."
+      ],
+      "outro": "В расписании на этот день видны повторяющиеся строки. Начнём со списка отправлений.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s2",
+      "brief": "Создайте CTE departures со всеми отправлениями. Из неё выведите поезд, день рейса и время.",
+      "theory": "`WITH имя AS (SELECT …)` даёт промежуточному результату имя. После закрывающей скобки основной SELECT читает его как таблицу. CTE доступна только в этом запросе.",
+      "solution": "WITH departures AS (SELECT * FROM timetable WHERE event_no = 2) SELECT train, service_day, event_at FROM departures",
+      "hints": [
+        "Отберите event_no = 2 внутри скобок.",
+        "Основной SELECT читает departures."
+      ],
+      "outro": "Список отправлений вынесен отдельно. Теперь пронумеруем записи, чтобы увидеть повторы.",
+      "teaches": [
+        "with"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s3",
+      "brief": "Покажите id и сквозной номер каждой строки расписания. Пронумеруйте строки по id от меньшего к большему.",
+      "theory": "`ROW_NUMBER() OVER (ORDER BY id)` присваивает каждой строке порядковый номер начиная с 1. Порядок внутри OVER определяет вычисление номера.",
+      "solution": "SELECT id, ROW_NUMBER() OVER (ORDER BY id) FROM timetable",
+      "hints": [
+        "Поместите оконную функцию во вторую колонку.",
+        "ORDER BY id должен быть внутри OVER."
+      ],
+      "outro": "Сквозной номер есть, но нам нужно начинать новый счёт для каждого события.",
+      "teaches": [
+        "row-number",
+        "over"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s4",
+      "brief": "Выведите id, поезд, день рейса, номер события, время и номер копии. Считайте копии отдельно для каждой комбинации поезда, дня рейса, номера события и времени. Первой считайте запись с наименьшим id.",
+      "theory": "`PARTITION BY` делит строки на группы для оконной функции. ROW_NUMBER начинает с 1 в каждой группе. Включите время, чтобы совпадало всё содержимое события.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n) SELECT id, train, service_day, event_no, event_at, copy_no FROM ranked",
+      "hints": [
+        "В OVER перечислите train, service_day, event_no, event_at после PARTITION BY.",
+        "Внутри окна добавьте ORDER BY id."
+      ],
+      "outro": "Номера выше единицы отмечают дополнительные экземпляры события.",
+      "teaches": [
+        "partition-by"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s5",
+      "brief": "Поместите нумерацию копий в CTE ranked. Выведите id, поезд, день рейса и время только для дополнительных копий. Первые экземпляры оставьте за пределами результата.",
+      "theory": "Оконный номер вычисляется после фильтра WHERE текущего SELECT. Рассчитайте его внутри CTE и фильтруйте по нему во внешнем SELECT.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n) SELECT id, train, service_day, event_at FROM ranked WHERE copy_no > 1",
+      "hints": [
+        "Используйте нумерацию из прошлого шага.",
+        "Во внешнем запросе оставьте copy_no > 1."
+      ],
+      "outro": "На табло напечатали одно и то же отправление несколько раз.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "duplicate",
+          "text": "Одно отправление повторяется с тем же поездом, днём рейса и временем."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      },
+      "image": "/cases/images/10/clue.jpg",
+      "image_alt": "Две одинаковые распечатки расписания рядом с настольными часами."
+    },
+    {
+      "id": "s6",
+      "brief": "Оставьте первые экземпляры событий. Для каждого события покажите поезд, день рейса, номер события, его время и время предыдущего события этого рейса.",
+      "theory": "`LAG(event_at)` возвращает значение из предыдущей строки окна. У первого события результат NULL. Сравнивать нужно в порядке событий: сначала прибытие, затем отправление. Время с табло и есть то, что проверяем.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n),\ntimeline AS (\n  SELECT *, LAG(event_at) OVER (PARTITION BY train, service_day ORDER BY event_no, id) AS previous_at\n  FROM ranked WHERE copy_no = 1\n) SELECT train, service_day, event_no, event_at, previous_at FROM timeline",
+      "hints": [
+        "В новом CTE читайте ranked и оставьте copy_no = 1.",
+        "В LAG разделите рейсы по train и service_day, затем упорядочите по event_no и id."
+      ],
+      "outro": "Теперь для каждого отправления рядом видно время прибытия его рейса.",
+      "teaches": [
+        "lag"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s7",
+      "brief": "Найдите на табло отправления раньше прибытия того же рейса. Покажите поезд, день рейса, время прибытия и время отправления. Каждый дублированный экземпляр должен учитываться один раз.",
+      "theory": "После LAG сравните время отправления с previous_at во внешнем запросе. Строки в формате YYYY-MM-DD HH:MM сортируются по дате и времени. Сохраните дату, чтобы корректно учесть переход через полночь.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n),\ntimeline AS (\n  SELECT *, LAG(event_at) OVER (PARTITION BY train, service_day ORDER BY event_no, id) AS previous_at\n  FROM ranked WHERE copy_no = 1\n) SELECT train, service_day, previous_at, event_at FROM timeline WHERE event_no = 2 AND event_at < previous_at",
+      "hints": [
+        "Начните с timeline предыдущего шага.",
+        "У отправления event_no = 2. Сравните event_at и previous_at."
+      ],
+      "outro": "После удаления копий одно отправление всё равно стоит раньше прибытия.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "reversed",
+          "text": "Даже без копий время одного отправления на табло раньше прибытия этого рейса."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s8",
+      "brief": "Сверьте отправления с журналом диспетчера. Покажите поезд, день рейса, время с табло и время из журнала для несовпадающих отправлений. Используйте одну строку на событие табло.",
+      "theory": "В dispatcher_log хранится отметка с платформы. Для сверки соедините таблицы по поезду, дню рейса и номеру события. После соединения сравните event_at с recorded_at.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n)\nSELECT r.train, r.service_day, r.event_at, d.recorded_at\nFROM ranked AS r JOIN dispatcher_log AS d\n  ON d.train = r.train AND d.service_day = r.service_day AND d.event_no = r.event_no\nWHERE r.copy_no = 1 AND r.event_no = 2 AND r.event_at <> d.recorded_at",
+      "hints": [
+        "Возьмите copy_no = 1 из ranked.",
+        "Соедините три поля и оставьте только различающиеся времена отправления."
+      ],
+      "outro": "Диспетчер записал отправление после прибытия. Ошибка видна только на табло.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "dispatcher",
+          "text": "По журналу платформы поезд отправился позже прибытия."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s9",
+      "brief": "Для ошибочных отправлений раньше прибытия найдите источник в sync_log. Покажите поезд, день рейса, режим импорта и дату пакета.",
+      "theory": "В timeline остался sync_id исходной строки табло. По нему можно найти запись об импорте и сравнить дату исходного пакета с днём рейса.",
+      "solution": "WITH ranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY train, service_day, event_no, event_at ORDER BY id) AS copy_no\n  FROM timetable\n),\ntimeline AS (\n  SELECT *, LAG(event_at) OVER (PARTITION BY train, service_day ORDER BY event_no, id) AS previous_at\n  FROM ranked WHERE copy_no = 1\n)\nSELECT t.train, t.service_day, s.mode, s.packet_day\nFROM timeline AS t JOIN sync_log AS s ON s.id = t.sync_id\nWHERE t.event_no = 2 AND t.event_at < t.previous_at",
+      "hints": [
+        "Соедините timeline и sync_log по sync_id и id.",
+        "Используйте фильтр на отправления раньше прибытия."
+      ],
+      "outro": "В день нового рейса табло повторно загрузило пакет за более ранний день. При повторе оно присвоило старому времени новый день.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "sync",
+          "text": "Ошибочное отправление пришло из повторного импорта пакета за более ранний день."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    }
+  ],
+  "resolution": {
+    "prompt": "Что заставило табло повторять отправление и показывать его раньше прибытия?",
+    "options": [
+      {
+        "id": "clock",
+        "text": "Поезд действительно отправился до прибытия."
+      },
+      {
+        "id": "sync",
+        "text": "Табло повторно загрузило старый пакет и показало его время в новом рейсе."
+      },
+      {
+        "id": "midnight",
+        "text": "Все странности вызваны обычным переходом через полночь."
+      }
+    ],
+    "answer": {
+      "option_id": "sync",
+      "evidence_ids": [
+        "duplicate",
+        "reversed",
+        "dispatcher",
+        "sync"
+      ]
+    }
+  },
+  "epilogue": "Дежурная восстановила расписание из журнала и отключила повтор старого пакета. Поезд ушёл один раз. Пассажир всё равно попросил оставить ему второй билет: вдруг завтра снова будет сегодня.",
+  "cover_image": "/cases/images/10/cover.jpg",
+  "epilogue_image": "/cases/images/10/ending.jpg",
+  "epilogue_image_alt": "Поезд отходит от платформы на рассвете."
+}
