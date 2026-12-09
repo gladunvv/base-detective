@@ -427,7 +427,11 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'])('дело %s.json целиком', (caseId) => {
+const caseManifest: string[] = JSON.parse(
+  readFileSync(new URL('../../public/cases/index.json', import.meta.url), 'utf8'),
+)
+
+describe.each(caseManifest)('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -447,6 +451,16 @@ describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10',
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+
+  it('не засчитывает пустую выборку вместо первого ответа', async () => {
+    const verdict = await checkAnswer({
+      step: kase.steps[0]!,
+      playerSql: 'SELECT NULL WHERE 0',
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: kase.db.shadow_seed ? executorFor(kase.db.schema, kase.db.shadow_seed) : undefined,
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 
