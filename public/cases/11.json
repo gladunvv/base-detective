@@ -1,0 +1,241 @@
+{
+  "format_version": 1,
+  "id": "11",
+  "title": "Последнее письмо БАЗЫ-1",
+  "topic": "TRIM, LOWER, REPLACE, SUBSTR, LENGTH, COALESCE, date, strftime",
+  "intro": "БАЗА-1 открыла последнее дело из архива дедушки. В ящике стола оказался конверт с датой на печати, а внутри — указание сверить сканы с карточками закрытых дел. Сканер перепутал форматы, и вместе с письмом в выгрузку попали пробы и обрывки. Восстановите письмо по записям.",
+  "db": {
+    "schema": "CREATE TABLE archive (code TEXT PRIMARY KEY, case_title TEXT NOT NULL, line_no INTEGER NOT NULL UNIQUE, expected_length INTEGER NOT NULL);\nCREATE TABLE scans (id INTEGER PRIMARY KEY, raw_code TEXT NOT NULL, captured_at TEXT NOT NULL, primary_scan TEXT, backup_scan TEXT);",
+    "seed": "INSERT INTO archive VALUES\n  ('c10','День сурка на вокзале',3,22),\n  ('c02','Дело о пропавшем Симе',1,22),\n  ('c04','Призрак комнаты 404',2,21);\nINSERT INTO scans VALUES\n  (31,' C-10 ','2026-11-06 12:45',NULL,'[ ]'),\n  (32,' C-04 ','2026-11-06 08:10','[Береги истории людей.]',NULL),\n  (33,' C-02 ','2026-11-06 23:58',NULL,'[Агентство теперь твоё.]'),\n  (34,' c-10 ','2026-11-06 13:20','[Открой следующее дело.]',NULL),\n  (35,' c-04 ','2026-11-07 00:01','[Старый архив подождёт.]',NULL),\n  (36,' C-99 ','2026-11-06 09:10','[Проба сканера.]',NULL);",
+    "shadow_seed": "INSERT INTO archive VALUES\n  ('r05','Архивная карточка Б',2,5),\n  ('r09','Архивная карточка А',1,6),\n  ('r01','Архивная карточка В',3,8);\nINSERT INTO scans VALUES\n  (62,' R-01 ','2026-11-06 15:08',NULL,'[Памятник]'),\n  (61,' R-05 ','2026-11-06 07:15','[Архив]',NULL),\n  (60,' R-09 ','2026-11-06 23:59','[Письмо]','[Правка]'),\n  (64,' r-05 ','2026-11-06 00:01','[Брак]',NULL),\n  (65,' r-09 ','2026-11-05 23:59','[Снимок]',NULL),\n  (66,' R-99 ','2026-11-06 08:08','[Проба]',NULL),\n  (67,' R-01 ','2026-11-06 22:30',NULL,NULL);"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "brief": "Выведите номер скана, исходный код и время сканирования из scans.",
+      "theory": "В реестре archive есть карточки закрытых дел. Дедушка использовал их коды как метки для строк письма. Сканер добавил к кодам пробелы, дефисы и заглавные буквы.",
+      "solution": "SELECT id, raw_code, captured_at FROM scans",
+      "hints": [
+        "Выберите три колонки из scans."
+      ],
+      "outro": "У сканов разные даты и форматы кодов. Начнём с очистки.",
+      "teaches": [],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s2",
+      "brief": "Покажите номер скана и код без внешних пробелов, в нижнем регистре. Пока оставьте дефисы.",
+      "theory": "`TRIM` убирает пробелы с обоих краёв. В SQLite `LOWER` по умолчанию переводит в нижний регистр латинские буквы ASCII. Коды в этом архиве записаны латиницей.",
+      "solution": "SELECT id, LOWER(TRIM(raw_code)) FROM scans",
+      "hints": [
+        "Вложите TRIM(raw_code) в LOWER."
+      ],
+      "outro": "Одинаковые буквы больше не отличаются регистром или пробелами.",
+      "teaches": [
+        "trim",
+        "lower"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s3",
+      "brief": "Покажите номер скана и код, убрав также дефисы.",
+      "theory": "`REPLACE(текст, что, на что)` заменяет все вхождения. Пустая строка в третьем аргументе удаляет найденное.",
+      "solution": "SELECT id, REPLACE(LOWER(TRIM(raw_code)), '-', '') FROM scans",
+      "hints": [
+        "Подайте результат прошлого шага в REPLACE.",
+        "Замените '-' на ''. "
+      ],
+      "outro": "Теперь коды можно сопоставить с архивными карточками.",
+      "teaches": [
+        "replace"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s4",
+      "brief": "Для каждого основного скана с текстом выведите номер и длину строки внутри квадратных скобок.",
+      "theory": "`LENGTH` считает символы текста. Квадратные скобки добавлены сканером, поэтому вычтите два. Если в основном скане NULL, на этом шаге пропустите его.",
+      "solution": "SELECT id, LENGTH(primary_scan) - 2 FROM scans WHERE primary_scan IS NOT NULL",
+      "hints": [
+        "Считайте длину primary_scan и вычтите 2.",
+        "Используйте IS NOT NULL."
+      ],
+      "outro": "Длина поможет отличить обрывок от полной строки.",
+      "teaches": [
+        "length"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s5",
+      "brief": "Для каждого основного скана с текстом покажите номер и текст без первой и последней скобки.",
+      "theory": "`SUBSTR(текст, начало, длина)` берёт часть строки. Первый символ имеет позицию 1. Длина полезного текста уже известна из прошлого шага.",
+      "solution": "SELECT id, SUBSTR(primary_scan, 2, LENGTH(primary_scan) - 2) FROM scans WHERE primary_scan IS NOT NULL",
+      "hints": [
+        "Начните с позиции 2.",
+        "Длина равна LENGTH(primary_scan) - 2."
+      ],
+      "outro": "Скобки сняты. Несколько строк всё ещё нужно восстановить с резервных сканов.",
+      "teaches": [
+        "substr"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s6",
+      "brief": "Покажите номер скана и необрезанный текст. Возьмите основной скан, если он заполнен, иначе резервный. Покажите все номера, включая сканы без текста.",
+      "theory": "`COALESCE` возвращает первое значение, отличное от NULL. Когда оба аргумента NULL, результат тоже NULL.",
+      "solution": "SELECT id, COALESCE(primary_scan, backup_scan) FROM scans",
+      "hints": [
+        "Поставьте primary_scan первым, а backup_scan вторым."
+      ],
+      "outro": "Нашлись резервные копии. Теперь нужно отделить день запечатывания письма от остальных сканов.",
+      "teaches": [
+        "coalesce"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s7",
+      "brief": "Для каждого скана покажите номер и календарную дату в формате ГГГГ-ММ-ДД.",
+      "theory": "`date` возвращает календарную дату из отметки вида ГГГГ-ММ-ДД ЧЧ:ММ. Сохраняйте дату в этом формате для сравнения и фильтрации.",
+      "solution": "SELECT id, date(captured_at) FROM scans",
+      "hints": [
+        "Примените date к captured_at."
+      ],
+      "outro": "Сканы распределились по трём календарным дням.",
+      "teaches": [
+        "date"
+      ],
+      "evidence": [],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s8",
+      "brief": "Для памятки выведите номер скана и дату в формате ДД.ММ.ГГГГ для сканов за 2026-11-06.",
+      "theory": "`strftime(формат, время)` оформляет дату. %d — день, %m — месяц, %Y — год. На конверте стоит печать 06.11.2026.",
+      "solution": "SELECT id, strftime('%d.%m.%Y', captured_at) FROM scans WHERE date(captured_at) = '2026-11-06'",
+      "hints": [
+        "Формат вывода — %d.%m.%Y.",
+        "В WHERE сравните date(captured_at) с датой в формате ГГГГ-ММ-ДД."
+      ],
+      "outro": "День на конверте совпал с датой нужной партии.",
+      "teaches": [
+        "strftime"
+      ],
+      "evidence": [
+        {
+          "id": "seal",
+          "text": "Печать на конверте указывает дату партии, 06.11.2026."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      },
+      "image": "/cases/images/11/clue.jpg",
+      "image_alt": "Полоски письма и архивные карточки рядом с конвертом под настольной лампой."
+    },
+    {
+      "id": "s9",
+      "brief": "Соедините сканы с архивом по очищенному коду. Для каждой карточки, у которой есть совпадения за 2026-11-06, выведите название дела и число сканов. Считайте все совпавшие номера, включая возможные обрывки.",
+      "theory": "После очистки кода можно связать скан с карточкой через JOIN. Группировка покажет, где несколько сканов претендуют на одну строку письма.",
+      "solution": "WITH cleaned AS (\n  SELECT id, REPLACE(LOWER(TRIM(raw_code)), '-', '') AS code, date(captured_at) AS scan_day,\n         SUBSTR(COALESCE(primary_scan, backup_scan), 2, LENGTH(COALESCE(primary_scan, backup_scan)) - 2) AS line_text\n  FROM scans\n)\nSELECT a.case_title, COUNT(*)\nFROM cleaned AS c JOIN archive AS a ON a.code = c.code\nWHERE c.scan_day = '2026-11-06'\nGROUP BY a.code, a.case_title",
+      "hints": [
+        "Примените очистку кода из третьего шага.",
+        "После JOIN и фильтра по дате сгруппируйте результат по карточке."
+      ],
+      "outro": "Метки ведут к закрытым делам. В карточках записаны номера строк и ожидаемая длина каждой строки.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "index",
+          "text": "Настоящие карточки закрытых дел задают порядок строк письма и длину каждой строки."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true
+      }
+    },
+    {
+      "id": "s10",
+      "brief": "Восстановите письмо одним запросом. Выведите номер строки и её текст. Возьмите только сканы за 2026-11-06, сопоставьте очищенный код с карточкой, используйте основной или резервный текст и снимите скобки. Оставьте строки с длиной из карточки. Отсортируйте по номеру строки.",
+      "theory": "В archive поле line_no задаёт порядок письма, а expected_length — контрольную длину текста без скобок.",
+      "solution": "WITH cleaned AS (\n  SELECT id, REPLACE(LOWER(TRIM(raw_code)), '-', '') AS code, date(captured_at) AS scan_day,\n         SUBSTR(COALESCE(primary_scan, backup_scan), 2, LENGTH(COALESCE(primary_scan, backup_scan)) - 2) AS line_text\n  FROM scans\n)\nSELECT a.line_no, c.line_text\nFROM cleaned AS c JOIN archive AS a ON a.code = c.code\nWHERE c.scan_day = '2026-11-06' AND LENGTH(c.line_text) = a.expected_length\nORDER BY a.line_no",
+      "hints": [
+        "В CTE подготовьте код, дату и текст с учётом резервной копии.",
+        "После JOIN проверьте дату и длину. Затем отсортируйте строки по archive.line_no."
+      ],
+      "outro": "Строки на экране складываются в письмо. Теперь можно закрыть дело о прошлом агентства.",
+      "teaches": [],
+      "evidence": [
+        {
+          "id": "letter",
+          "text": "Восстановленное письмо объясняет, кому дедушка оставил агентство."
+        }
+      ],
+      "check": {
+        "mode": "resultset",
+        "shadow": true,
+        "ordered": true
+      }
+    }
+  ],
+  "resolution": {
+    "prompt": "Что объяснило последнее письмо?",
+    "options": [
+      {
+        "id": "tests",
+        "text": "Дедушка хотел удалить архив после последней сверки."
+      },
+      {
+        "id": "handover",
+        "text": "Дедушка оставил агентство и его архив вам, чтобы расследования продолжались."
+      },
+      {
+        "id": "machine",
+        "text": "Дедушка передал агентство сканеру, который расставил карточки сам."
+      }
+    ],
+    "answer": {
+      "option_id": "handover",
+      "evidence_ids": [
+        "index",
+        "letter"
+      ]
+    }
+  },
+  "epilogue": "Вы закрываете последнее дедушкино дело. Карточки Сима, гостиницы и вокзала остаются в архиве: за каждой было реальное расследование. БАЗА-1 отмечает передачу агентства, а на вашем столе рядом со старой папкой лежит новая, пока пустая.",
+  "cover_image": "/cases/images/11/cover.jpg",
+  "epilogue_image": "/cases/images/11/ending.jpg",
+  "epilogue_image_alt": "Старое письмо и новая папка на столе агентства на рассвете."
+}

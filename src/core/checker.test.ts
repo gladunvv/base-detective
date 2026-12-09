@@ -427,7 +427,7 @@ describe('проверка состояния после изменения да
   })
 })
 
-describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])('дело %s.json целиком', (caseId) => {
+describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'])('дело %s.json целиком', (caseId) => {
   let kase: Case
 
   beforeAll(() => {
@@ -447,6 +447,35 @@ describe.each(['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10']
       })
       expect(verdict.verdict, `шаг ${step.id}`).toBe('accepted')
     }
+  })
+})
+
+describe('дело 11.json: восстановление письма', () => {
+  it('возвращает три строки письма в порядке архивных карточек', async () => {
+    const { db, steps } = loadCaseFixture('11')
+    const actual = await executorFor(db.schema, db.seed)(steps[9]!.solution, 'read')
+    expect(actual).toMatchObject({ ok: true, result: { rows: [
+      [1, 'Агентство теперь твоё.'],
+      [2, 'Береги истории людей.'],
+      [3, 'Открой следующее дело.'],
+    ] } })
+  })
+
+  it.each([
+    ["c.scan_day = '2026-11-06' AND ", ''],
+    [' AND LENGTH(c.line_text) = a.expected_length', ''],
+    ['ORDER BY a.line_no', 'ORDER BY a.line_no DESC'],
+    ['COALESCE(primary_scan, backup_scan)', 'primary_scan'],
+  ])('отклоняет финальный запрос после замены %s', async (original, replacement) => {
+    const kase = loadCaseFixture('11')
+    const step = kase.steps[9]!
+    const verdict = await checkAnswer({
+      step,
+      playerSql: step.solution.replaceAll(original, replacement),
+      runOnMain: executorFor(kase.db.schema, kase.db.seed),
+      runOnShadow: executorFor(kase.db.schema, kase.db.shadow_seed!),
+    })
+    expect(verdict.verdict).toBe('rejected')
   })
 })
 

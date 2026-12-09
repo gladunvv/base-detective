@@ -358,5 +358,61 @@
     "summary": "Берёт значение из предыдущей строки в порядке окна. Для первой строки по умолчанию возвращает NULL.",
     "form": "LAG(колонка) OVER (PARTITION BY группа ORDER BY порядок)",
     "example": "LAG(event_at) OVER (PARTITION BY train, service_day ORDER BY event_no)"
+  },
+  {
+    "id": "trim",
+    "group": "Строки",
+    "title": "TRIM",
+    "summary": "Убирает пробелы с краёв текста.",
+    "form": "TRIM(текст)",
+    "example": "TRIM(raw_code)"
+  },
+  {
+    "id": "lower",
+    "group": "Строки",
+    "title": "LOWER",
+    "summary": "В SQLite по умолчанию переводит латинские буквы ASCII в нижний регистр.",
+    "form": "LOWER(текст)",
+    "example": "LOWER(raw_code)"
+  },
+  {
+    "id": "replace",
+    "group": "Строки",
+    "title": "REPLACE",
+    "summary": "Заменяет все вхождения подстроки. Пустая подстановка удаляет их.",
+    "form": "REPLACE(текст, старое, новое)",
+    "example": "REPLACE(raw_code, '-', '')"
+  },
+  {
+    "id": "length",
+    "group": "Строки",
+    "title": "LENGTH",
+    "summary": "Для текста возвращает число символов. Для NULL возвращает NULL.",
+    "form": "LENGTH(текст)",
+    "example": "LENGTH(primary_scan)"
+  },
+  {
+    "id": "substr",
+    "group": "Строки",
+    "title": "SUBSTR",
+    "summary": "Берёт указанное число символов, начиная с позиции. Первый символ имеет позицию 1.",
+    "form": "SUBSTR(текст, начало, длина)",
+    "example": "SUBSTR(primary_scan, 2, LENGTH(primary_scan) - 2)"
+  },
+  {
+    "id": "date",
+    "group": "Даты",
+    "title": "date",
+    "summary": "Извлекает дату в формате ГГГГ-ММ-ДД из поддерживаемой отметки времени.",
+    "form": "date(время)",
+    "example": "date(captured_at)"
+  },
+  {
+    "id": "strftime",
+    "group": "Даты",
+    "title": "strftime",
+    "summary": "Форматирует дату и время по шаблону. Используйте %d, %m и %Y для дня, месяца и года.",
+    "form": "strftime(формат, время)",
+    "example": "strftime('%d.%m.%Y', captured_at)"
   }
 ]
