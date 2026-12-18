@@ -707,3 +707,16 @@ describe('дело 00.json: попытка обмана хардкодом ло�
     expect(verdict.verdict).toBe('rejected')
   })
 })
+
+it('показывает только выборку игрока, даже если проверка использует два набора данных', async () => {
+  const shown: unknown[] = []
+  const step = makeStep({ solution: 'SELECT name FROM suspects', check: { shadow: true } })
+  await checkAnswer({
+    step,
+    playerSql: 'SELECT name AS person FROM suspects ORDER BY id',
+    runOnMain: executorFor(suspectsSchema, suspectsSeed),
+    runOnShadow: executorFor(suspectsSchema, shadowSeed),
+    onSelection: result => shown.push(result),
+  })
+  expect(shown).toEqual([{ columns: ['person'], rows: [['Анна Верес'], ['Борис Клем']] }])
+})

@@ -25,13 +25,15 @@ type CheckParams = {
   runOnMain: FreshExecutor
   /** Обязателен, если `step.check.shadow`. */
   runOnShadow?: FreshExecutor
+  /** Только выборка игрока на основном наборе. Эталон и контрольные данные остаются внутри проверки. */
+  onSelection?: (result: SqlResult) => void
 }
 
 export async function checkAnswer(params: CheckParams): Promise<CheckVerdict> {
   const { step, playerSql, runOnMain, runOnShadow } = params
   const { check } = step
 
-  const main = await runBoth(check, playerSql, step.solution, step.errors, runOnMain)
+  const main = await runBoth(check, playerSql, step.solution, step.errors, runOnMain, params.onSelection)
   if (main.verdict !== 'accepted') return main
 
   if (check.shadow) {
@@ -59,12 +61,15 @@ async function runBoth(
   solutionSql: string,
   stepErrors: ErrorRule[],
   run: FreshExecutor,
+  onSelection?: (result: SqlResult) => void,
 ): Promise<CheckVerdict> {
   const policy = check.mode === 'transaction' ? 'transaction' : check.mode === 'rowcount' ? 'verify-write' : 'read'
   const player = await run(playerSql, policy)
   // Ошибка игрока — единственная, которую переводим: она дойдёт до экрана.
   // Ошибка эталона ниже — сигнал о поломке самого дела, её нарочно не переводим.
   if (!player.ok) return { verdict: 'error', error: translateError(player.error, stepErrors) }
+
+  if (policy === 'read') onSelection?.(player.result)
 
   const solution = await run(solutionSql, policy)
   if (!solution.ok) {

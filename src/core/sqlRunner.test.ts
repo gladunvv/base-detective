@@ -30,7 +30,10 @@ class LocalWorker {
     queueMicrotask(() => {
       if (this.terminated) return
       try {
-        if (request.type === 'init') this.db = openDb(SQL, request.schema, request.seed, request.history)
+        if (request.type === 'init') {
+          this.db?.close()
+          this.db = openDb(SQL, request.schema, request.seed, request.history)
+        }
         const result = request.type === 'init'
           ? { columns: [], rows: [] }
           : execSql(this.db!, request.sql, request.policy)
@@ -105,6 +108,20 @@ describe('жизненный цикл SqlRunner с SQLite', () => {
     expect(await runner.exec('DELETE FROM items; SELECT id FROM items', 'write'))
       .toEqual({ ok: false, error: `Error: ${WRITE_QUERY_ERROR}` })
     expect(await runner.exec(readItems)).toEqual(originalRows)
+  })
+
+  it('изолирует основной и контрольный наборы при повторном использовании воркера', async () => {
+    const terminate = vi.spyOn(LocalWorker.prototype, 'terminate')
+    try {
+      await runner.exec('DELETE FROM items', 'write')
+      await runner.reset([], "INSERT INTO items VALUES (7, 'письмо')")
+      expect(await runner.exec(readItems)).toMatchObject({ result: { rows: [[7, 'письмо']] } })
+      await runner.reset([], seed)
+      expect(await runner.exec(readItems)).toEqual(originalRows)
+      expect(terminate).not.toHaveBeenCalled()
+    } finally {
+      terminate.mockRestore()
+    }
   })
 
   it('отменяет выполняемый и поставленный в очередь запросы при сбросе', async () => {

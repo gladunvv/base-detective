@@ -3,7 +3,7 @@
   "id": "04",
   "title": "Призрак комнаты 404",
   "topic": "LEFT JOIN, IS NULL, IS NOT NULL, COALESCE",
-  "intro": "В гостинице «Фонарь» табло показывает, что комната 404 занята. Дежурная Лида проверила её в 20:30: за дверью никого. Управляющий попросил разобраться до вечерней сверки. В распоряжении детектива табло, реестр броней и журнал открытий.",
+  "intro": "В гостинице «Фонарь» остался один свободный одноместный номер. Пока ночная администратор Лида оформляла заезд, на табло напротив 404 загорелось «занят». Ключ по-прежнему висел у неё за спиной.\n\nВ 20:30 Лида открыла дверь запасным механическим ключом. Постель заправлена, в ванной сухо. На ковре две узкие полосы. Кто успел вселиться раньше гостя?\n\nЛида прислала состояние табло, реестр броней и журнал открытий. Постоялец с чемоданом ждёт у стойки.",
   "db": {
     "schema": "CREATE TABLE rooms (id INTEGER PRIMARY KEY, number INTEGER NOT NULL UNIQUE, displayed_status TEXT NOT NULL);\nCREATE TABLE guests (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE bookings (id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES rooms(id), guest_id INTEGER NOT NULL REFERENCES guests(id), status TEXT NOT NULL);\nCREATE TABLE cards (id INTEGER PRIMARY KEY, code TEXT NOT NULL, guest_id INTEGER REFERENCES guests(id));\nCREATE TABLE access_log (id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES rooms(id), card_id INTEGER REFERENCES cards(id), opened_at TEXT NOT NULL);\nCREATE TABLE devices (id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL UNIQUE REFERENCES cards(id), name TEXT NOT NULL, role TEXT NOT NULL);\nCREATE TABLE status_imports (id INTEGER PRIMARY KEY, access_id INTEGER NOT NULL REFERENCES access_log(id), source TEXT NOT NULL, interpreted_as TEXT NOT NULL);",
     "seed": "INSERT INTO rooms VALUES (1,401,'занят'),(2,402,'занят'),(3,404,'занят'),(4,405,'свободен'),(5,406,'свободен');\nINSERT INTO guests VALUES (1,'Мира'),(2,'Антон'),(3,'Рита');\nINSERT INTO bookings VALUES (1,1,1,'активна'),(2,2,2,'активна'),(3,3,3,'завершена'),(4,5,3,'завершена');\nINSERT INTO cards VALUES (1,'G-41',1),(2,'S-04',NULL),(3,'S-31',NULL),(4,'G-42',2);\nINSERT INTO access_log VALUES (1,1,1,'18:20'),(2,3,2,'20:16'),(3,3,NULL,'20:30'),(4,2,4,'19:01'),(5,4,3,'19:34');\nINSERT INTO devices VALUES (1,2,'Шуршок','робот-уборщик'),(2,3,'Воздух','очиститель');\nINSERT INTO status_imports VALUES (1,1,'карта гостя','гость'),(2,2,'служебная карта','гость'),(3,5,'служебная карта','обслуживание');",
@@ -62,7 +62,7 @@
         "Сохраните комнаты в левой части соединения.",
         "Добавьте проверку статуса в `ON`."
       ],
-      "outro": "У 404 теперь NULL вместо номера брони. Завершённая запись осталась в истории и не подтверждает, что сейчас в комнате есть гость.",
+      "outro": "У 404 в результате запроса вместо номера брони стоит NULL. Саму бронь никто не стирал. Она просто завершилась и под условие соединения больше не подходит.",
       "teaches": [
         "left-join"
       ],
@@ -172,7 +172,7 @@
         "Начните с таблицы импорта и присоедините запись открытия.",
         "Через `rooms` ограничьте вывод номером 404."
       ],
-      "outro": "Импорт записал открытие служебной картой в 20:16 как приход гостя. Теперь можно объяснить, кого табло приняло за постояльца.",
+      "outro": "В строке за 20:16 два поля. Источник — «служебная карта». Результат — «гость». Лида положила рядом распечатку с именем владельца карты.",
       "teaches": [],
       "evidence": [
         {
@@ -191,16 +191,16 @@
     "prompt": "Почему табло считало комнату 404 занятой?",
     "options": [
       {
-        "id": "guest",
-        "text": "Гость остался в комнате по активной брони."
-      },
-      {
         "id": "robot",
         "text": "Импорт принял визит робота-уборщика за приход гостя."
       },
       {
         "id": "manual",
         "text": "Дежурная открыла комнату ключом, и это изменило табло."
+      },
+      {
+        "id": "guest",
+        "text": "Гость остался в комнате по активной брони."
       }
     ],
     "answer": {
@@ -212,8 +212,8 @@
       ]
     }
   },
-  "epilogue": "Лида исправила правило импорта и вернула номер 404 в список свободных. «Шуршок» докатился до зарядки. Единственной жалобой с четвёртого этажа за вечер оказалась его жалоба на крошки под ковриком.",
-  "cover_image": "/cases/images/04/cover.jpg",
+  "epilogue": "Техник нашёл правило, по которому карта S-04 проходила как гостевая. После исправления Лида заново провела запись и отдала ключ постояльцу.\n\nДве полосы на ковре вели к зарядной станции. Пока Лида писала отчёт, «Шуршок» прислал новое уведомление. «Уборка невозможна. Препятствие». В дверях 404 стоял чемодан.\n\nДед ответил на отчёт одним словом. «Вторая». Вы перечитали его сообщение про Симу.",
+  "cover_image": "/cases/images/04/night.jpg",
   "epilogue_image": "/cases/images/04/ending.jpg",
   "epilogue_image_alt": "Круглый робот-уборщик стоит на зарядке в гостиничном коридоре."
 }

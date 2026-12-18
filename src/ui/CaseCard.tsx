@@ -1,72 +1,50 @@
 import { Link } from 'react-router'
 
+const topics = [
+  'SELECT · WHERE · LIMIT', 'DISTINCT · IN · LIKE', 'INNER JOIN', 'Несколько JOIN',
+  'LEFT JOIN · NULL', 'COUNT · SUM · AVG', 'GROUP BY · HAVING', 'Транзакции',
+  'Подзапросы · EXISTS', 'CASE · CAST · UNION', 'CTE · Оконные функции', 'Строки и даты',
+]
+
 type CaseCardProps = {
   id: string
-  /** `undefined`, пока заголовок ещё не загружен; для закрытых дел не запрашивается вовсе. */
   title?: string
-  /** Обложка дела. Приглушена, пока дело не пройдено — цвет открывается вместе со штампом «ЗАКРЫТО». */
   coverImage?: string
   unlocked: boolean
   completed: boolean
 }
 
-/**
- * Три состояния папки (дизайн-документ, §4). Недоступная папка не получает
- * заголовка даже в props — имя дела спойлерит интригу.
- */
 export function CaseCard({ id, title, coverImage, unlocked, completed }: CaseCardProps) {
+  const index = Number(id)
+  const topic = topics[index] ?? 'Новое дело'
   if (!unlocked) {
     return (
-      <div
-        className="flex aspect-4/3 flex-col items-center justify-center gap-1 rounded border-2 border-dashed border-folder/60 font-mono text-folder/70"
-        aria-label={`Дело № ${id}, недоступно`}
-      >
-        <span className="text-lg font-bold">№ {id}</span>
-        <span className="text-xs tracking-wide">недоступно</span>
+      <div className="file locked">
+        {/* Превью всех 12 дел собраны в одну сетку 4 × 3. */}
+        {index < 12 && (
+          <span
+            aria-hidden="true"
+            className="preview"
+            style={{ backgroundPosition: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 50}%` }}
+          />
+        )}
+        <div>Дело № {id}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-label="Недоступно">
+            <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/>
+          </svg>
+        </div>
+        <strong>{topic}</strong>
+        <small>После дела № {String(index - 1).padStart(2, '0')}</small>
       </div>
     )
   }
 
   return (
-    <Link
-      to={`/case/${id}`}
-      className="group @container relative flex aspect-4/3 flex-col justify-between rounded p-3 text-ink outline-offset-2 transition-transform duration-300 hover:-translate-y-1"
-    >
-      {/*
-       * Листы внутри папки. Лежат под обложкой и выезжают вверх сильнее, чем
-       * поднимается сама карточка, — поэтому на ховере выглядывают из-за неё.
-       * Тень для объёма здесь не годится: список лежит на почти чёрном ink,
-       * и чёрную полупрозрачную тень на нём не видно.
-       */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-4 top-0 h-2/3 translate-y-2 -rotate-2 rounded-sm bg-paper transition-transform duration-300 group-hover:-translate-y-4 group-focus-visible:-translate-y-4"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-7 top-0 h-2/3 translate-y-2 rotate-3 rounded-sm bg-paper/80 transition-transform duration-300 group-hover:-translate-y-2.5 group-focus-visible:-translate-y-2.5"
-      />
-
-      {/* Лицевая сторона папки. Внутренняя тень снизу читается как толщина картона. */}
-      <span className="absolute inset-0 overflow-hidden rounded bg-folder shadow-[inset_0_-6px_0_--theme(--color-ink/0.18)]">
-        {coverImage && (
-          <img
-            src={coverImage}
-            alt=""
-            className={`h-full w-full object-cover transition-[filter] duration-700 ${
-              completed ? '' : 'grayscale-[.65] brightness-90'
-            }`}
-          />
-        )}
-      </span>
-
-      <span className="relative w-fit rounded bg-folder/90 px-1 font-mono text-xs">ДЕЛО № {id}</span>
-      <span className="relative w-fit rounded bg-folder/90 px-1 font-sans text-sm font-semibold">{title ?? '…'}</span>
-      {completed && (
-        <span className="absolute top-2 right-2 -rotate-6 rounded border-3 border-stamp bg-paper px-1 py-0.5 text-[8cqw] font-sans font-extrabold text-stamp">
-          ЗАКРЫТО
-        </span>
-      )}
+    <Link to={'/case/' + id} className="file">
+      {coverImage && <img src={coverImage} loading="lazy" alt="" />}
+      <div>Дело № {id}<span>{completed ? '✓ Закрыто' : 'Открыть ↗'}</span></div>
+      <strong>{title ?? '…'}</strong>
+      <small>{topic}</small>
     </Link>
   )
 }

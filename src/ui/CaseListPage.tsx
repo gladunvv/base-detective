@@ -8,9 +8,7 @@ export function CaseListPage({ storage }: { storage: ProgressStore }) {
   const [ids, setIds] = useState<string[] | null>(null)
   const [manifestError, setManifestError] = useState<string | null>(null)
   const [cardInfo, setCardInfo] = useState<Record<string, { title: string; coverImage?: string }>>({})
-  // localStorage не оповещает о своих изменениях — после сброса прогресса
-  // перечитываем его нарочно, бампая эту переменную.
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [progress, setProgress] = useState(() => storage.getProgress())
 
   useEffect(() => {
     loadCaseManifest()
@@ -23,32 +21,27 @@ export function CaseListPage({ storage }: { storage: ProgressStore }) {
   useEffect(() => {
     if (!ids) return
     for (const id of ids) {
-      if (!storage.isUnlocked(id) || cardInfo[id] !== undefined) continue
+      if (!storage.isUnlocked(id)) continue
       void loadCase(id).then((kase) =>
         setCardInfo((prev) => ({ ...prev, [id]: { title: kase.title, coverImage: kase.cover_image } })),
-      )
+      ).catch(() => setCardInfo(prev => ({ ...prev, [id]: { title: 'Повторить загрузку' } })))
     }
-    // cardInfo намеренно не в зависимостях: используется только чтобы не перезапрашивать
-    // уже известные данные, а не как повод перезапускать сам эффект.
-  }, [ids, refreshKey, storage])
+  }, [ids, storage])
 
   function handleReset(): void {
     if (!confirm('Сбросить весь прогресс? Это нельзя отменить.')) return
     storage.resetProgress()
-    setRefreshKey((k) => k + 1)
+    setProgress(storage.getProgress())
   }
 
-  const progress = storage.getProgress()
-
   return (
-    <div className="min-h-dvh bg-ink p-6">
+    <div className="archive mx-auto min-h-dvh max-w-7xl p-6">
       <Link to="/" className="font-sans text-sm text-folder underline">
         ← На главную
       </Link>
 
-      {/* Отступ с запасом: на ховере из папок выезжают листы и заходят выше её верхнего края. */}
-      <header className="mt-4 mb-10 flex items-center justify-between gap-4">
-        <h1 className="font-mono text-2xl font-bold text-paper">Архив дел</h1>
+      <header className="mt-6 mb-6 flex-wrap flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold text-paper">Архив дел</h1>
         <button
           type="button"
           onClick={handleReset}
@@ -57,6 +50,12 @@ export function CaseListPage({ storage }: { storage: ProgressStore }) {
           Сбросить прогресс
         </button>
       </header>
+      {ids && ids.length > 0 && (
+        <div className="mb-7 flex items-center gap-4 text-sm text-glow">
+          Закрыто дел · {progress.completed.length} / {ids.length}
+          <progress aria-label="Закрытые дела" className="h-1 flex-1 accent-glow" max={ids.length} value={progress.completed.length} />
+        </div>
+      )}
 
       {manifestError && <p className="font-mono text-sm text-paper">{manifestError}</p>}
 
@@ -66,12 +65,7 @@ export function CaseListPage({ storage }: { storage: ProgressStore }) {
         </p>
       )}
 
-      {/*
-       * Колонки добавляются так, чтобы карточка нигде не падала ниже ~200px:
-       * на 125px (пять колонок с 768px) и на 159px (две на телефоне) длинный
-       * заголовок разворачивался на три строки и заезжал на штамп.
-       */}
-      <div className="grid grid-cols-1 gap-6 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {ids?.map((id) => (
           <CaseCard
             key={id}

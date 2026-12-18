@@ -13,14 +13,9 @@ const RUN_SHORTCUT =
     ? '\u2318\u21a9'
     : 'Ctrl+Enter'
 
-/**
- * Стандартная светлая подсветка CodeMirror (фиолетовые ключевые слова) на тёмном
- * мониторе не читается — цвета берём из палитры: ключевые слова светлее и жирнее
- * основного янтарного текста, строки и числа — «папочный» беж, комментарии тише.
- */
 const sqlHighlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.typeName, tags.bool, tags.null], color: 'var(--color-paper)', fontWeight: 'bold' },
-  { tag: [tags.string, tags.number], color: 'var(--color-folder)' },
+  { tag: [tags.keyword, tags.typeName, tags.bool, tags.null], color: 'var(--color-violet)', fontWeight: 'bold' },
+  { tag: [tags.string, tags.number], color: 'var(--color-glow)' },
   { tag: tags.comment, color: 'var(--color-folder)', opacity: '0.85', fontStyle: 'italic' },
 ])
 const sqlLanguage = sql({ dialect: SQLite, upperCaseKeywords: true })
@@ -95,9 +90,12 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
         }),
         EditorView.theme({
           '&': { height: '100%' },
-          '.cm-content': { fontFamily: 'var(--font-mono)' },
           '.cm-scroller': { overflow: 'auto' },
-        }),
+          '.cm-gutters': { background: 'transparent', color: 'var(--color-folder)', border: 'none' },
+          '.cm-activeLine, .cm-activeLineGutter': { background: '#72baff0e' },
+          '.cm-cursor': { borderLeftColor: 'var(--color-glow)' },
+          '.cm-content': { caretColor: 'var(--color-glow)', fontFamily: 'var(--font-mono)' },
+        }, { dark: true }),
       ],
     })
     viewRef.current = view
@@ -156,7 +154,7 @@ export function Terminal({ value, onChange, onRun, onSubmit, canSubmit, schema, 
       <div
         ref={hostRef}
         aria-disabled={disabled}
-        className="h-40 min-h-32 resize-y overflow-hidden rounded border border-glow/30 bg-screen text-base text-glow aria-disabled:opacity-50 md:h-64 md:text-sm"
+        className="h-40 min-h-32 resize-y overflow-hidden rounded border border-glow/30 bg-ink text-base text-paper aria-disabled:opacity-50 md:h-64 md:text-sm"
       />
       <div className="flex flex-wrap gap-2">
         <button

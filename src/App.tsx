@@ -1,11 +1,13 @@
 import { Analytics } from '@vercel/analytics/react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { BrowserRouter, Route, Routes, useParams } from 'react-router'
 import { createStorage, type ProgressStore } from './core/storage.ts'
-import { CaseListPage } from './ui/CaseListPage.tsx'
-import { CasePage } from './ui/CasePage.tsx'
 import { LandingPage } from './ui/LandingPage.tsx'
 import { NotFoundPage } from './ui/NotFoundPage.tsx'
+
+const CasePage = lazy(() => import('./ui/CasePage.tsx').then(module => ({ default: module.CasePage })))
+
+const CaseListPage = lazy(() => import('./ui/CaseListPage.tsx').then(module => ({ default: module.CaseListPage })))
 
 /** `key={id}` пересоздаёт CasePage при переходе на другое дело — своё состояние загрузки на каждое. */
 function CaseRoute({ storage }: { storage: ProgressStore }) {
@@ -19,12 +21,14 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage storage={storage} />} />
-        <Route path="/archive" element={<CaseListPage storage={storage} />} />
-        <Route path="/case/:id" element={<CaseRoute storage={storage} />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <Suspense fallback={<main className="p-8">Загрузка…</main>}>
+        <Routes>
+          <Route path="/" element={<LandingPage storage={storage} />} />
+          <Route path="/archive" element={<CaseListPage storage={storage} />} />
+          <Route path="/case/:id" element={<CaseRoute storage={storage} />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
       <Analytics />
     </BrowserRouter>
   )

@@ -1,9 +1,11 @@
 import { CheatSheet } from './CheatSheet.tsx'
 import { ResultTable } from './ResultTable.tsx'
 import { SchemaPanel } from './SchemaPanel.tsx'
-import { Terminal } from './Terminal.tsx'
+import { lazy, Suspense } from 'react'
 import type { SqlEffect } from '../core/sqlite.ts'
 import type { useCaseEngine } from './useCaseEngine.ts'
+
+const Terminal = lazy(() => import('./Terminal.tsx').then(module => ({ default: module.Terminal })))
 
 function describeEffect(effect: SqlEffect): string {
   switch (effect.kind) {
@@ -19,7 +21,8 @@ export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCase
   const { sql, setSql, run, submit, busy, rejected, accepted, outcome, schema, resetDatabase, step, verdict } = engine
 
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col gap-3 bg-ink p-4 md:overflow-y-auto md:p-6">
+    <div className="console flex h-full min-w-0 flex-1 flex-col gap-3 bg-ink p-4 md:overflow-y-auto md:p-6">
+      <h2 className="flex items-center justify-between font-mono text-sm text-glow">SQL-терминал <span className="text-xs text-folder">SQLite</span></h2>
       <div className="flex flex-wrap items-start gap-2">
         <SchemaPanel schema={schema} />
         <CheatSheet learned={learned} />
@@ -34,17 +37,21 @@ export function Monitor({ engine, learned }: { engine: ReturnType<typeof useCase
       </div>
 
       <div className="rounded border border-folder/40 bg-screen/40 p-3">
-        <Terminal
-          value={sql}
-          onChange={setSql}
-          onRun={() => void run()}
-          onSubmit={() => void submit()}
-          canSubmit={!accepted && sql.trim() !== ''}
-          schema={schema}
-          disabled={busy || rejected || !step}
-        />
+        <Suspense fallback={<div className="h-40 text-folder md:h-64">Загрузка редактора…</div>}>
+          <Terminal
+            value={sql}
+            onChange={setSql}
+            onRun={() => void run()}
+            onSubmit={() => void submit()}
+            canSubmit={!accepted && sql.trim() !== ''}
+            schema={schema}
+            disabled={busy || rejected || !step}
+          />
+        </Suspense>
       </div>
 
+      {busy && <p role="status" className="text-sm text-folder">Обработка запроса…</p>}
+      {!busy && !outcome && !verdict && <p className="empty-result">Здесь появится результат запроса</p>}
       {verdict && (
         <p role="status" className="self-start font-sans text-sm text-paper md:hidden">
           <a href="#case-feedback" className="inline-block rounded px-2 py-3 underline underline-offset-4">

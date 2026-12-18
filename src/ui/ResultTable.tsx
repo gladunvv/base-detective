@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import type { SqlResult, SqlValue } from '../core/sqlite.ts'
 
+const plural = new Intl.PluralRules('ru')
+function rowLabel(count: number) {
+  switch (plural.select(count)) {
+    case 'one': return 'строка'
+    case 'few': return 'строки'
+    default: return 'строк'
+  }
+}
+
 const ROW_HEIGHT = 28
 // Совпадает с CSS max-h-80 ниже — контейнер этой высоты и не резинится.
 const VIEWPORT_HEIGHT = 320
@@ -44,7 +53,7 @@ export function ResultTable({ result }: { result: SqlResult }) {
         <thead className="sticky top-0 bg-screen">
           <tr>
             {result.columns.map((column, i) => (
-              <th key={i} className="border-b border-glow/30 px-2 py-1 text-left font-bold">
+              <th key={i} className="border-b border-glow/30 px-2 py-1 text-left font-bold whitespace-nowrap">
                 {column}
               </th>
             ))}
@@ -73,7 +82,7 @@ export function ResultTable({ result }: { result: SqlResult }) {
         </tbody>
       </table>
       <p className="border-t border-glow/40 px-2 py-1 font-mono text-xs text-glow/90">
-        {rowCount} {rowCount === 1 ? 'строка' : 'строк'}
+        {rowCount} {rowLabel(rowCount)}
       </p>
     </div>
   )

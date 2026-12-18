@@ -4,7 +4,7 @@ import { caseHistory } from '../core/caseHistory.ts'
 import { checkResolution } from '../core/resolution.ts'
 import { translateError } from '../core/errorDict.ts'
 import { SqlRunner } from '../core/sqlRunner.ts'
-import type { RunOutcome, SqlPolicy, SqlResult } from '../core/sqlite.ts'
+import type { SqlPolicy, SqlResult } from '../core/sqlite.ts'
 import { caseHintsKey } from '../core/storage.ts'
 import type { Case, Step } from '../core/types.ts'
 import { analytics } from './analytics.ts'
@@ -34,15 +34,11 @@ function saveHints(key: string, state: HintsState): void {
   }
 }
 
-/** Разовый исполнитель для проверки: своя свежая база на каждый вызов, воркер закрывается сразу после. */
-function makeFreshExecutor(schema: string, seed: string, history: readonly string[]) {
-  return async (sql: string, policy: SqlPolicy): Promise<RunOutcome> => {
-    const runner = new SqlRunner({ schema, seed, history })
-    try {
-      return await runner.exec(sql, policy)
-    } finally {
-      runner.dispose()
-    }
+/** Один воркер проверки на дело. Каждый запрос получает отдельную свежую БД. */
+function makeFreshExecutor(checker: SqlRunner, seed: string, history: readonly string[]) {
+  return async (sql: string, policy: SqlPolicy) => {
+    const init = await checker.reset(history, seed)
+    return init.ok ? checker.exec(sql, policy) : init
   }
 }
 
@@ -64,6 +60,7 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
     history: caseHistory(kase, options.initialStep ?? 0),
   }))
 
+  const [checker] = useState(() => new SqlRunner(kase.db))
   const [schema, setSchema] = useState<SchemaInfo>({})
   // Хранилище движку не передаётся: он знает только число и колбэк, как и с onFinished.
   const [stepIndex, setStepIndex] = useState(() => options.initialStep ?? 0)
@@ -94,14 +91,16 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
   useEffect(() => {
     let active = true
     runner.reopen()
+    checker.reopen()
     void fetchSchemaInfo((s) => runner.exec(s)).then((result) => {
       if (active) setSchema(result)
     })
     return () => {
       active = false
       runner.dispose()
+      checker.dispose()
     }
-  }, [runner])
+  }, [runner, checker])
 
   /** Просто выполняет запрос — поиграть с данными. Ничего не проверяет. */
   async function run(): Promise<void> {
@@ -132,15 +131,23 @@ export function useCaseEngine(kase: Case, options: EngineOptions = {}) {
         setBusy(false)
         return
       }
-      setOutcome(null)
     }
     const history = caseHistory(kase, stepIndex)
-    const runOnMain = makeFreshExecutor(kase.db.schema, kase.db.seed, history)
+    const runOnMain = makeFreshExecutor(checker, kase.db.seed, history)
     const runOnShadow =
       step.check.shadow && kase.db.shadow_seed !== undefined
-        ? makeFreshExecutor(kase.db.schema, kase.db.shadow_seed, history)
+        ? makeFreshExecutor(checker, kase.db.shadow_seed, history)
         : undefined
-    const result = await checkAnswer({ step, playerSql: sql, runOnMain, runOnShadow })
+    setOutcome(null)
+    const result = await checkAnswer({
+      step,
+      playerSql: sql,
+      runOnMain,
+      runOnShadow,
+      onSelection: (selection) => setOutcome(selection.rows.length
+        ? { kind: 'result', result: selection }
+        : { kind: 'empty' }),
+    })
 
     setVerdict(result)
     if (result.verdict === 'accepted') {

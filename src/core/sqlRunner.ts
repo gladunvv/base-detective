@@ -25,6 +25,8 @@ const TIMEOUT_MESSAGE =
   'Запрос слишком тяжёлый и был остановлен. Скорее всего, таблицы соединились без условия.'
 
 const TIMEOUT_MS = 5000
+// Скачивание и компиляция WASM не входят в лимит выполнения SQL.
+const INIT_TIMEOUT_MS = 30000
 const RESET_MESSAGE = 'База пересоздана, предыдущий запрос отменён.'
 
 const EMPTY_RESULT: SqlResult = { columns: [], rows: [] }
@@ -59,11 +61,13 @@ export class SqlRunner {
   }
 
   /** Пересоздаёт контрольную точку, отбрасывая эксперименты текущего шага. */
-  reset(history = this.#db.history): Promise<RunOutcome> {
-    this.#db = { ...this.#db, history }
+  reset(history = this.#db.history, seed = this.#db.seed): Promise<RunOutcome> {
+    this.#db = { ...this.#db, history, seed }
     this.#generation++
-    this.#kill({ ok: false, error: RESET_MESSAGE })
-    return this.#enqueue(async () => (await this.#initIfNeeded()) ?? { ok: true, result: EMPTY_RESULT })
+    // Прерываем активный запрос. Свободный воркер может создать чистую БД
+    // на том же экземпляре WASM без повторной загрузки движка.
+    if (this.#pending) this.#kill({ ok: false, error: RESET_MESSAGE })
+    return this.#enqueue(async () => (await this.#initIfNeeded(true)) ?? { ok: true, result: EMPTY_RESULT })
   }
 
   /** Снимает `dispose()`: React StrictMode в dev гоняет эффект «монтирование → очистка → монтирование» на одном экземпляре. */
@@ -90,9 +94,9 @@ export class SqlRunner {
   }
 
   /** `null`, если база уже поднята. Воркер создаётся лениво — в том числе заново после таймаута. */
-  #initIfNeeded(): Promise<RunOutcome> | null {
-    if (this.#worker) return null
-    const worker = this.#createWorker()
+  #initIfNeeded(force = false): Promise<RunOutcome> | null {
+    if (this.#worker && !force) return null
+    const worker = this.#worker ?? this.#createWorker()
     this.#worker = worker
     return this.#request({
       id: this.#nextId++,
@@ -135,8 +139,11 @@ export class SqlRunner {
         resolve,
         timer: setTimeout(() => {
           // Ответа нет: воркер занят синхронным запросом и сам не остановится.
-          this.#kill({ ok: false, error: TIMEOUT_MESSAGE })
-        }, TIMEOUT_MS),
+          this.#kill({
+            ok: false,
+            error: request.type === 'init' ? 'Истекло время загрузки SQLite.' : TIMEOUT_MESSAGE,
+          })
+        }, request.type === 'init' ? INIT_TIMEOUT_MS : TIMEOUT_MS),
       }
       worker.postMessage(request)
     })

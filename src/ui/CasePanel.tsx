@@ -1,5 +1,6 @@
-import { Fragment } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
+import caseIds from '../../public/cases/index.json'
 import type { Case } from '../core/types.ts'
 import { CaseNotebook } from './CaseNotebook.tsx'
 import { CaseResolution } from './CaseResolution.tsx'
@@ -14,11 +15,6 @@ type CasePanelProps = {
   restarted: boolean
 }
 
-/**
- * Левая колонка — бумага: комикс (не в MVP), завязка, задание, улики. Здесь же
- * бьёт штамп «Принято»/«Отказано» — по дизайн-документу штамп ложится на лист,
- * а не на монитор.
- */
 export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
   const {
     step,
@@ -37,6 +33,20 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
     advance,
     retry,
   } = engine
+  const position = caseIds.indexOf(kase.id)
+  const nextId = position >= 0 ? caseIds[position + 1] : undefined
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (verdict) {
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        document.getElementById('case-feedback')?.scrollIntoView({ block: 'nearest' })
+      }
+    } else if (finished || (stepNumber > 1 && !resolving)) {
+      if (finished) panel.current?.scrollTo(0, 0)
+      const target = finished ? panel.current : document.getElementById('case-task')
+      target?.scrollIntoView({ block: 'start' })
+    }
+  }, [verdict, stepNumber, finished, resolving])
   const { entries } = useCheatsheet()
   const teaches = titlesFor(stepTeaches, entries)
   const solved = resolving || finished ? totalSteps : stepNumber - (accepted ? 0 : 1)
@@ -45,12 +55,13 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
   )
 
   return (
-    <div className="flex flex-col gap-4 bg-folder p-4 text-ink md:h-full md:overflow-y-auto md:p-6">
+    <div ref={panel} className="dossier flex flex-col gap-4 p-4 text-paper md:h-full md:overflow-y-auto md:p-6">
       <Link to="/archive" className="self-start font-sans text-sm underline">
         ← К списку дел
       </Link>
 
-      <header className="font-mono">
+      <header className="case-heading">
+        {kase.cover_image && <img className="case-icon" src={kase.cover_image} width="74" height="74" alt="" />}
         <p className="text-sm">
           ДЕЛО № {kase.id}
           {!finished && teaches.length > 0 && (
@@ -65,20 +76,30 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
       </header>
 
       {restarted && !finished && stepNumber === 1 && (
-        <p role="status" className="rounded bg-paper p-3 font-sans text-sm">
+        <p role="status" className="rounded bg-screen p-3 font-sans text-sm">
           Это дело обновилось. Начните с первого шага.
         </p>
       )}
 
-      <Markdown text={kase.intro} className="font-sans text-sm leading-relaxed" />
+      {stepNumber === 1 && !finished ? (
+        <Markdown text={kase.intro} className="intro" />
+      ) : (
+        <details className="text-sm"><summary>Начало дела</summary><Markdown text={kase.intro} className="intro" /></details>
+      )}
+      {step && stepNumber > 1 && !finished && (
+        <details key={stepNumber} className="text-sm">
+          <summary>Что выяснили на прошлом шаге</summary>
+          <Markdown text={kase.steps[stepNumber - 2].outro} className="intro" />
+        </details>
+      )}
 
       {!resolving && kase.steps.some(({ evidence }) => evidence.length > 0) && (
-        <details className="rounded bg-paper p-3 font-sans text-sm">
+        <details className="rounded bg-screen p-3 font-sans text-sm">
           <summary className="cursor-pointer font-semibold">Доска улик · {evidence.length}</summary>
           {evidence.length > 0 ? (
             <ul className="mt-3 grid gap-2">
               {evidence.map(({ id, text, stepNumber: source }) => (
-                <li key={id} className="rounded border border-ink/30 p-2">
+                <li key={id} className="rounded border border-folder/30 p-2">
                   <p>{text}</p>
                   <p className="text-xs">Шаг {source}</p>
                 </li>
@@ -90,8 +111,14 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
       <CaseNotebook caseId={kase.id} acceptedSql={acceptedSql} />
 
       {finished ? (
-        <section className="flex flex-col gap-3 rounded bg-paper p-4">
+        <section className="flex flex-col gap-3 rounded bg-screen p-4">
+          <h2>✓ Дело закрыто</h2>
           <Markdown text={kase.epilogue} className="font-sans text-sm leading-relaxed" />
+          {nextId ? (
+            <Link to={'/case/' + nextId} className="primary self-start">Начать дело № {nextId} →</Link>
+          ) : (
+            <Link to="/archive" className="primary self-start">К архиву дел →</Link>
+          )}
           {kase.epilogue_image && (
             <CasePhoto src={kase.epilogue_image} alt={kase.epilogue_image_alt ?? ''} />
           )}
@@ -104,9 +131,9 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
           onSubmit={submitResolution}
         />
       ) : step ? (
-        <section id="case-task" tabIndex={-1} className="flex scroll-mt-16 flex-col gap-4 rounded bg-paper p-4">
+        <section key={step.id} id="case-task" tabIndex={-1} className="flex scroll-mt-16 flex-col gap-4 rounded bg-screen p-4">
           <div>
-            <h2 className="font-mono text-sm font-bold tracking-wide uppercase">Задание</h2>
+            <h2 className="font-mono text-sm font-bold tracking-wide uppercase">Задание · {stepNumber} / {totalSteps}</h2>
             <Markdown text={step.brief} className="font-sans text-sm leading-relaxed" />
           </div>
 
@@ -128,7 +155,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
               <button
                 type="button"
                 onClick={retry}
-                className="self-start rounded bg-ink px-3 py-1 font-sans text-sm text-paper"
+                className="self-start rounded bg-glow px-3 py-1 font-sans text-sm text-ink"
               >
                 Исправить запрос
               </button>
@@ -147,7 +174,7 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
               <button
                 type="button"
                 onClick={advance}
-                className="self-start rounded bg-ink px-3 py-1 font-sans text-sm text-paper"
+                className="self-start rounded bg-glow px-3 py-1 font-sans text-sm text-ink"
               >
                 {stepNumber < totalSteps ? 'Далее' : kase.resolution ? 'Выбрать версию' : 'Закрыть дело'}
               </button>
@@ -159,16 +186,6 @@ export function CasePanel({ kase, engine, restarted }: CasePanelProps) {
   )
 }
 
-/**
- * Сколько шагов позади и сколько впереди — одним взглядом. Номер шага словами
- * рядом не пишется: это тот же факт во второй раз, а длину хвоста кружки
- * показывают лучше, чем число.
- *
- * Глазу достаётся ряд, скринридеру — та же строка, что была раньше в шапке;
- * тринадцать отдельных кружков он бы читал как тринадцать пустых элементов.
- * Кружки не кликабельны: движок не умеет открывать произвольный шаг, и прыжок
- * вперёд ломал бы проверку.
- */
 function StepDots({ current, total, finished, resolving }: {
   current: number
   total: number
@@ -181,24 +198,12 @@ function StepDots({ current, total, finished, resolving }: {
     : resolving ? `Все ${total} шагов пройдены. Выберите версию` : `Шаг ${current} из ${total}`
   return (
     <div
-      className="mt-2 flex items-center"
+      className="clear-both flex gap-1"
       role="img"
       aria-label={label}
     >
       {Array.from({ length: total }, (_, i) => (
-        <Fragment key={i}>
-          {/* Лента между кружками: пройденный отрезок тёмный, оставшийся — бледный. */}
-          {i > 0 && <span className={`h-0.5 w-2 ${i <= done ? 'bg-ink' : 'bg-ink/60'}`} />}
-          <span
-            className={
-              i < done
-                ? 'size-3.5 rounded-full bg-ink'
-                : i === done
-                  ? 'size-3.5 rounded-full border-3 border-ink'
-                  : 'size-3.5 rounded-full border border-ink/60'
-            }
-          />
-        </Fragment>
+        <span key={i} className={'h-1 flex-1 rounded-full ' + (i < done ? 'bg-glow' : i === done ? 'bg-violet' : 'bg-folder/20')} />
       ))}
     </div>
   )
@@ -206,7 +211,7 @@ function StepDots({ current, total, finished, resolving }: {
 
 function CasePhoto({ src, alt }: { src: string; alt: string }) {
   return (
-    <div className="w-full max-w-lg animate-[reveal_1.2s_ease-out] rounded border border-ink/30 bg-folder p-1.5">
+    <div className="w-full max-w-lg animate-[reveal_1.2s_ease-out] rounded border border-folder/30 overflow-hidden">
       <img src={src} alt={alt} decoding="async" className="h-auto w-full" />
     </div>
   )
@@ -216,12 +221,12 @@ function Stamp({ text }: { text?: string }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <p
-        className="w-fit -rotate-3 border-4 border-stamp px-3 py-1 font-sans text-lg font-extrabold tracking-widest text-stamp"
+        className="text-sm font-semibold tracking-wide text-glow"
         role="status"
       >
-        ПРИНЯТО
+        ✓ Ответ принят
       </p>
-      {text && <p className="font-mono text-sm text-ink">{text}</p>}
+      {text && <p className="font-mono text-sm text-paper">{text}</p>}
     </div>
   )
 }

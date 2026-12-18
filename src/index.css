@@ -2,91 +2,195 @@
 @import "@fontsource/pt-mono/400.css";
 @import "@fontsource/golos-text/400.css";
 @import "@fontsource/golos-text/600.css";
-/* 800 — только для штампов: у PT Mono в пакете есть лишь 400, и `font-bold`
-   на нём даёт синтетический жир, который выглядит размазанным, а не оттиснутым. */
 @import "@fontsource/golos-text/800.css";
 
-/*
- * Палитра и шрифты — из дизайн-документа. Шесть цветов, дальше только их оттенки,
- * градиентов нет. --stamp используется для штампов и рамки отказа.
- *
- * Контраст всех пар проверяется скриптом: npm run check:contrast.
- */
 @theme {
-  --color-ink: #1b1a17;
-  --color-folder: #c9bfa4;
-  --color-paper: #e8e2d0;
-  --color-screen: #2e3b34;
-  --color-glow: #e0a72c;
-  --color-stamp: #8c2f1e;
-
+  --color-ink: #070c17;
+  --color-screen: #141f32;
+  --color-folder: #b2c4dc;
+  --color-paper: #edf6ff;
+  --color-glow: #58efde;
+  --color-violet: #c2abff;
+  --color-stamp: #ff979f;
   --font-mono: 'PT Mono', ui-monospace, Menlo, Consolas, monospace;
   --font-sans: 'Golos Text', system-ui, sans-serif;
 }
 
-body {
-  background: var(--color-ink);
-}
+body { background: var(--color-ink); color: var(--color-paper); }
+button:not(:disabled), summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-glow); outline-offset: 4px; }
+pre { overflow-x: auto; }
+button, a, summary { transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s, transform .2s; }
+button { min-height: 40px; }
+button:enabled:hover, summary:hover, a:hover { color: var(--color-glow); border-color: var(--color-glow); }
+.rounded { border-radius: .65rem; }
+@keyframes reveal { from { opacity: 0; transform: translateY(7px); } }
+@keyframes rainfall { to { transform: translateY(172px); } }
 
-/* Tailwind preflight ставит button { cursor: default } — курсор не отличает кнопку от текста. */
-button:not(:disabled) {
-  cursor: pointer;
+.home {
+  --edge: max(6vw, (100vw - 1360px) / 2);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 0 var(--edge);
 }
-
-/*
- * Курсор командной строки на главной. Последний кадр — видимый: глобальное
- * правило ниже ужимает длительность до нуля, и при выключенном движении
- * курсор просто остаётся на месте, а не пропадает.
- */
-@keyframes blink {
-  0%,
-  49% {
-    opacity: 0;
-  }
-  50%,
-  100% {
-    opacity: 1;
-  }
+.sky, .sky img, .sky::after, .rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky { z-index: -1; overflow: hidden; }
+.sky img { object-fit: cover; object-position: 68% center; }
+.sky::after {
+  content: '';
+  background: linear-gradient(90deg,#050b17ec, #070c17bf 30%,transparent 65%),
+    linear-gradient(#040816b8,transparent 22%,transparent 58%,#050b16 100%);
 }
-
-/*
- * Картинка шага появляется вместе со штампом «Принято» — не рывком, а проявляется,
- * как фотография. `prefers-reduced-motion` ниже глушит это так же, как и остальное.
- */
-@keyframes reveal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.rain {
+  top: -172px;
+  height: calc(100% + 172px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='217' height='172'%3E%3Cpath stroke='%23aeffff' stroke-opacity='.18' d='M57 50v16m117 62v24M15 19v7m111 4v9m-43 65v6'/%3E%3C/svg%3E");
+  animation: rainfall 1.5s linear infinite;
 }
-
-/*
- * Примеры SQL в теории (markdown-it, ```sql ... ```) бывают длиннее бумажной
- * колонки — без этого правила строка вылезает за рамку блока, а не остаётся
- * внутри него со своей прокруткой.
- */
-pre {
-  overflow-x: auto;
+.home header, .brand, .archive-link, .stats, .primary { display: flex; align-items: center; }
+.home header { gap: 32px; min-height: 88px; font-size: .94rem; }
+.brand { margin-right: auto; font-size: 1.18rem; font-weight: 600; gap: 10px; letter-spacing: -.04em; }
+.archive-link { gap: 10px; border: 1px solid #aed7fa50; background: #081324aa; border-radius: 10px; padding: 11px 18px; }
+.home main { margin: auto 0; padding: 52px 0; animation: reveal .65s ease-out; }
+.kicker, .case-heading > p, .dossier section h2, .file > div {
+  font: 600 .77rem/1.5 var(--font-mono);
+  color: var(--color-glow);
+  text-transform: uppercase;
+  letter-spacing: .11em;
 }
-
-/*
- * Фокус виден на любом фоне. Одного цвета не хватает: янтарный теряется на бумаге,
- * тёмный — на тёмном. Поэтому кольцо двойное — тёмное поверх светлого; на светлых
- * поверхностях читается внутреннее, на тёмных — внешнее.
- */
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--color-paper);
+.kicker { display: flex; align-items: center; gap: 14px; }
+.kicker::before { content: ''; width: 38px; height: 2px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.home h1 {
+  margin: 24px 0;
+  font-size: clamp(4rem, 8.3vw, 9rem);
+  letter-spacing: -.047em;
+  font-weight: 800;
+  line-height: .91;
 }
+.home h1 span {
+  color: transparent;
+  background: linear-gradient(105deg,#83fff1,#37e8de 52%,#69cafa);
+  background-clip: text;
+}
+.home main p { max-width: min(455px,44vw); color: #d2dfed; line-height: 1.65; font-size: 1.1rem; }
+.primary, button.bg-glow {
+  background: var(--color-glow);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.primary { width: fit-content; gap: 24px; border-radius: 12px; padding: 16px 24px; box-shadow: 0 0 32px #32ffe225; }
+.home .primary { margin-top: 32px; }
+.primary span { font-size: 1.6rem; line-height: .9; }
+.primary:hover, button.bg-glow:enabled:hover {
+  transform: translateY(-2px);
+  background: #95fff0;
+  color: var(--color-ink);
+  box-shadow: 0 6px 32px #32ffe244;
+}
+.stats { gap: 26px; color: var(--color-folder); font-size: .95rem; }
+.stats div + div { border-left: 1px solid #afccff55; padding-left: 26px; }
+.stats b { font-weight: 600; color: var(--color-paper); margin-right: 4px; }
+.home footer { font-size: .74rem; color: var(--color-folder); margin: 22px 0; }
+.home footer a { text-decoration: underline; }
+dialog { background: var(--color-screen); color: inherit; border: 1px solid #ffffff26; border-radius: 20px; padding: 28px; margin: auto; max-width: min(90%,480px); }
+dialog[open] { animation: reveal .24s ease-out; }
+dialog::backdrop { background: #050b17da; }
+dialog h2 { font-size: 1.6rem; font-weight: 600; }
+dialog p { margin-top: 16px; }
 
-/*
- * Движения в MVP почти нет (по дизайн-документу их всего два, и оба отложены),
- * но правило стоит заранее: оно гасит и то, что придёт с библиотеками — например,
- * мигающий курсор CodeMirror, который при длинной работе утомляет.
- */
+.archive, .console { background: radial-gradient(ellipse at 30% 0,#15385466,transparent 60%); }
+.file {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #57efde80;
+  background: #111d30;
+  border-radius: 18px;
+  min-height: 218px;
+  animation: reveal .35s ease-out;
+}
+.file img, .file::before { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform .45s; }
+.file::before { content: ''; background: linear-gradient(#030913dc,transparent 40%,#050a14e8 72%,#050a14); z-index:-1; }
+.file > div { display: flex; justify-content: space-between; margin-bottom: auto; letter-spacing: .04em; }
+.file strong { line-height: 1.2; font-size: 1.24rem; }
+.file small { font: .8rem var(--font-mono); margin-top: 9px; color: var(--color-folder); }
+.locked { border-color: #afccff25; color: var(--color-folder); }
+.locked .preview {
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: 105%;
+  min-height: 105%;
+  aspect-ratio: 1;
+  background: url('/archive.jpg') 0 0 / 400% 300%;
+  opacity: .5;
+  filter: saturate(.6);
+  transform: translate(-50%,-50%);
+}
+.locked::before { background: linear-gradient(#081120ee, #0a132237 38%, #081120ed 80%); }
+.locked > div { color: var(--color-folder); }
+a.file:hover img { transform: scale(1.07); }
+
+.dossier { background: #0c1423; border-right: 1px solid #b2c4dc22; scrollbar-color: #334463 transparent; overflow-wrap: anywhere; }
+.dossier > * { flex-shrink: 0; }
+.case-icon { float: right; border-radius: 12px; margin: 0 0 14px 12px; border: 1px solid #b2c4dc40; }
+.case-heading h1 { font-size: 1.75rem; line-height: 1.13; font-weight: 800; letter-spacing: -.035em; margin: 7px 0 16px; }
+.intro, .dossier .leading-relaxed { font-size: .96rem; line-height: 1.62; color: #dbe6f7; }
+.dossier p + p, .dossier pre, .dossier summary + .intro { margin-top: .65em; }
+.dossier details, .dossier form, .dossier section.bg-screen, .console > div.bg-screen\/40 {
+  box-shadow: inset 0 0 0 1px #aacbff1c;
+  border-radius: 14px;
+}
+.dossier details { background: #111e31; padding: 12px 16px; }
+.dossier summary { color: var(--color-folder); }
+.dossier section h2 { margin-bottom: 6px; }
+.dossier section > div + div { border-top: 1px solid #aacbff26; padding-top: 16px; }
+.dossier code { color: #a5f9f0; font-size: .92em; }
+.dossier pre { background: var(--color-ink); border-radius: 9px; padding: 12px; }
+#case-task, #case-feedback, .console table, .dossier form, .dossier details[open] > :not(summary) { animation: reveal .26s ease-out; }
+#case-feedback { scroll-margin-bottom: 18px; }
+.dossier label:has(input:checked) { border-color: var(--color-glow); background: #58efde10; }
+.dossier input { width: 16px; height: 16px; }
+.case-art { background-position: center; background-size: cover; box-shadow: inset 0 0 160px 22px #070c17; }
+.console { overflow-wrap: anywhere; }
+.console button { padding: 9px 13px; border-radius: 9px; }
+.console button:not(.bg-glow) { border-color: #accbff45; }
+.console button:enabled:hover { border-color: var(--color-glow); }
+.console .cm-editor { line-height: 1.7; }
+.console .cm-focused { outline: 1px solid var(--color-glow); outline-offset: -2px; }
+.console > * { flex-shrink: 0; }
+.console td { color: var(--color-paper); }
+.console tbody tr:nth-child(even) { background: #adcaff08; }
+.console tbody tr:hover { background: #58efde12; }
+.empty-result { padding: 48px 16px; text-align: center; font-size: .9rem; color: var(--color-folder); border: 1px dashed #abcfff33; border-radius: 12px; }
+
+@media (max-width: 760px) {
+  .home header { gap: 16px; min-height: 70px; font-size: .85rem; }
+  .brand { font-size: 0; gap: 0; }
+  .home header { text-shadow: 0 1px 4px #000; }
+  .archive-link { padding: 10px; }
+  .sky { height: min(85vw,450px); }
+  .home header button { background: #08132488; border-radius: 9px; padding: 0 8px; }
+  .sky img { object-position: 80% 20%; }
+  .sky::after { background: linear-gradient(#070c17d9,transparent 32%,#070c1733 55%,#070c17); }
+  .home main { padding: min(44vw,245px) 0 38px; }
+  .home h1 { font-size: min(18vw,6rem); margin: 16px 0; }
+  .home main p { font-size: 1rem; max-width: 450px; }
+  .kicker { font-size: .68rem; }
+  .home .primary { margin-top: 22px; padding: 15px 18px; gap: 14px; }
+  .stats { gap: 13px; font-size: .78rem; }
+  .stats b { display: block; font-size: 1rem; }
+  .stats div + div { padding-left: 13px; }
+  .console button { padding-inline: 9px; min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

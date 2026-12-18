@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { loadNotebook, saveNotebook, type CaseNotebook as NotebookData } from '../core/caseNotebook.ts'
 
-const controlClass = 'rounded border border-ink/50 px-2 py-1 text-sm disabled:opacity-50'
+const controlClass = 'rounded border border-folder/50 px-2 py-1 text-sm disabled:opacity-50'
 
 export function CaseNotebook({ caseId, acceptedSql }: { caseId: string; acceptedSql: string | null }) {
   const [notebook, setNotebook] = useState(() => loadNotebook(localStorage, caseId))
@@ -14,7 +14,7 @@ export function CaseNotebook({ caseId, acceptedSql }: { caseId: string; accepted
   }
 
   return (
-    <details className="rounded bg-paper p-3 font-sans text-sm">
+    <details className="rounded bg-screen p-3 font-sans text-sm">
       <summary className="cursor-pointer font-semibold">Блокнот{queries.length > 0 && ` · ${queries.length} SQL`}</summary>
       <div className="mt-3 flex flex-col gap-3">
         <label className="grid gap-1">
@@ -23,7 +23,7 @@ export function CaseNotebook({ caseId, acceptedSql }: { caseId: string; accepted
             rows={3}
             value={notes}
             onChange={(event) => update({ ...notebook, notes: event.currentTarget.value })}
-            className="w-full rounded border border-ink/50 bg-paper p-2 text-ink"
+            className="w-full rounded border border-folder/50 bg-screen p-2 text-paper"
           />
         </label>
         {acceptedSql && (
@@ -39,7 +39,7 @@ export function CaseNotebook({ caseId, acceptedSql }: { caseId: string; accepted
         {queries.length > 0 && (
           <ul className="grid gap-2">
             {queries.map((query, index) => (
-              <li key={query} className="rounded border border-ink/30 p-2">
+              <li key={query} className="rounded border border-folder/30 p-2">
                 <pre className="whitespace-pre-wrap break-all font-mono text-xs">{query}</pre>
                 <button
                   type="button"

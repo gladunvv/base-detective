@@ -81,3 +81,8 @@ describe('translateError: общие свойства', () => {
     expect(translateError(RAW.noSuchColumn, rules)).toContain('nam')
   })
 })
+
+it('различает тайм-аут загрузки SQLite и остановку тяжёлого запроса', () => {
+  expect(translateError('Истекло время загрузки SQLite.')).toContain('загрузить SQLite')
+  expect(translateError('Запрос слишком тяжёлый и был остановлен.')).toContain('лимит времени')
+})

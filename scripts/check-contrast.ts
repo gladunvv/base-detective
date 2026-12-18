@@ -7,16 +7,14 @@
  * Список пар ведётся руками: добавили цветовое сочетание в UI — добавьте сюда.
  */
 
-const PALETTE = {
-  ink: '#1b1a17',
-  folder: '#c9bfa4',
-  paper: '#e8e2d0',
-  screen: '#2e3b34',
-  glow: '#e0a72c',
-  stamp: '#8c2f1e',
-} as const
+import { readFileSync } from 'node:fs'
 
-type ColorName = keyof typeof PALETTE
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+const PALETTE = Object.fromEntries(
+  Array.from(css.matchAll(/--color-(\w+):\s*(#[a-f0-9]{6});/gi), ([, name, color]) => [name, color]),
+)
+
+type ColorName = string
 
 /** Цвет палитры, возможно полупрозрачный (Tailwind `text-ink/90` → `['ink', 0.9]`). */
 type Layer = ColorName | [ColorName, number]
@@ -31,31 +29,18 @@ type Pair = {
 
 // Пары, которые реально встречаются в интерфейсе.
 const PAIRS: Pair[] = [
-  { what: 'текст терминала и таблицы', fg: 'glow', bg: 'screen' },
-  { what: 'письмо деда на экране главной', fg: 'paper', bg: 'screen' },
-  { what: 'подпись и постскриптум в письме', fg: 'folder', bg: 'screen' },
-  { what: 'ключевые слова SQL в терминале', fg: 'paper', bg: 'screen' },
-  { what: 'строки и числа SQL в терминале', fg: 'folder', bg: 'screen' },
-  { what: 'комментарии SQL в терминале', fg: ['folder', 0.85], bg: 'screen' },
-  { what: 'счётчик строк под таблицей', fg: ['glow', 0.9], bg: 'screen' },
-  { what: 'заголовок списка дел, экраны загрузки', fg: 'paper', bg: 'ink' },
-  { what: 'сообщение об ошибке загрузки', fg: 'paper', bg: 'ink' },
-  { what: 'кнопки на тёмном фоне', fg: 'folder', bg: 'ink' },
-  { what: 'недоступная папка', fg: ['folder', 0.7], bg: 'ink' },
-  { what: 'номер и заголовок дела на карточке', fg: 'ink', bg: 'folder' },
-  { what: 'штамп ЗАКРЫТО на карточке', fg: 'stamp', bg: 'paper' },
-  { what: 'кружок пройденного шага', fg: 'ink', bg: 'folder', large: true },
-  { what: 'кружок будущего шага', fg: ['ink', 0.6], bg: 'folder', large: true },
-  { what: 'задание и теория на бумаге', fg: 'ink', bg: 'paper' },
-  { what: 'подсказки на бумаге', fg: ['ink', 0.9], bg: 'paper' },
-  // Замыленные подсказки в список не входят: их нарочно нельзя прочитать,
-  // а открытая подсказка — это пара строкой выше.
-  { what: 'пояснение к подсказкам', fg: ['ink', 0.7], bg: 'paper' },
-  { what: 'штамп ПРИНЯТО/ОТКАЗАНО', fg: 'stamp', bg: 'paper' },
-  { what: 'причина отказа под штампом', fg: 'ink', bg: 'paper' },
-  { what: 'кнопка «Выполнить»', fg: 'ink', bg: 'glow' },
-  { what: 'кнопка «Далее»', fg: 'paper', bg: 'ink' },
-  { what: 'сообщение про узкий экран', fg: 'paper', bg: 'ink' },
+  { what: 'основной текст', fg: 'paper', bg: 'ink' },
+  { what: 'подписи и ссылки', fg: 'folder', bg: 'ink' },
+  { what: 'описание дела и задание', fg: 'paper', bg: 'screen' },
+  { what: 'вторичный текст', fg: 'folder', bg: 'screen' },
+  { what: 'заголовки заданий', fg: 'glow', bg: 'screen' },
+  { what: 'ключевые слова SQL', fg: 'violet', bg: 'ink' },
+  { what: 'строки и числа SQL', fg: 'glow', bg: 'ink' },
+  { what: 'комментарии в редакторе', fg: ['folder', 0.85], bg: 'ink' },
+  { what: 'счётчик строк', fg: ['glow', 0.9], bg: 'ink' },
+  { what: 'рамка ошибки', fg: 'stamp', bg: 'screen', large: true },
+  { what: 'основные кнопки', fg: 'ink', bg: 'glow' },
+  { what: 'текущий шаг', fg: 'violet', bg: 'screen', large: true },
 ]
 
 function channels(hex: string): [number, number, number] {

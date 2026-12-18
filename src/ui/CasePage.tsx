@@ -50,8 +50,7 @@ export function CasePage({ id, storage }: { id: string; storage: ProgressStore }
     return () => { active = false }
   }, [id, storage])
 
-  // Попытка зайти в дело раньше очереди — редирект в список, без объяснений
-  // на этом экране: объяснение и так на месте, в виде перевязанной папки.
+  // В архиве видно, какое дело нужно пройти для разблокировки.
   if (!storage.isUnlocked(id)) {
     return <Navigate to="/archive" replace />
   }
